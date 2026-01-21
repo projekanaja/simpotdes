@@ -1,0 +1,1 @@
+export { VillageDetailPanel } from "./VillageDetailPanel";

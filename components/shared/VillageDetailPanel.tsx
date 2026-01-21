@@ -1,0 +1,243 @@
+"use client";
+
+/**
+ * VillageDetailPanel - Side panel showing detailed village information
+ * Opens when a village is clicked on the map
+ */
+
+import { X, MapPin, Users, Ruler, Building, TrendingUp, Home, Hash, AlertCircle } from "lucide-react";
+import type { VillageGeoJSONProperties } from "@/types";
+import { getIDMColor, getIDMLabel } from "@/lib/constants";
+import { formatNumber, formatArea, cn } from "@/lib/utils";
+import { useMapStore } from "@/stores/map-store";
+
+export function VillageDetailPanel() {
+  const { selectedVillage: village, isPanelOpen: isOpen, closePanel: onClose } = useMapStore();
+
+  if (!village) return null;
+
+  const idmColor = getIDMColor(village.idmStatus);
+  const idmLabel = getIDMLabel(village.idmStatus);
+  
+  // Check if population data is available (not default 0)
+  const hasPopulationData = village.population > 0;
+  const hasIdmData = village.idmScore != null && village.idmScore > 0;
+  
+  // Calculate density only if both population and area are available
+  const density = hasPopulationData && village.area > 0 
+    ? Math.round(village.population / village.area) 
+    : null;
+
+  return (
+    <>
+      {/* Backdrop */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-1001 bg-black/20 lg:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      {/* Panel */}
+      <div
+        className={cn(
+          "fixed right-0 top-0 z-1000 h-full w-full max-w-md transform bg-white shadow-2xl transition-transform duration-300 ease-in-out",
+          isOpen ? "translate-x-0" : "translate-x-full"
+        )}
+      >
+        {/* Header */}
+        <div
+          className="flex items-center justify-between p-4"
+          style={{ backgroundColor: idmColor }}
+        >
+          <div className="text-white">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold">{village.name}</h2>
+              {/* Tipe Administrasi Badge */}
+              <span className="rounded bg-white/20 px-2 py-0.5 text-xs font-medium">
+                {village.tipeAdministrasi || "DESA"}
+              </span>
+            </div>
+            <p className="text-sm opacity-90">
+              {village.subDistrictName}, {village.districtName}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-full p-2 text-white hover:bg-white/20"
+            aria-label="Tutup panel"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="overflow-y-auto p-4" style={{ height: "calc(100% - 80px)" }}>
+          {/* IDM Status Badge */}
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <div
+              className="rounded-full px-4 py-2 text-sm font-semibold text-white"
+              style={{ backgroundColor: idmColor }}
+            >
+              {idmLabel}
+            </div>
+            {hasIdmData ? (
+              <div className="text-sm text-gray-600">
+                Skor IDM: <span className="font-semibold">{village.idmScore.toFixed(4)}</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 text-xs text-amber-600">
+                <AlertCircle className="h-3 w-3" />
+                <span>Data IDM belum tersedia</span>
+              </div>
+            )}
+          </div>
+
+          {/* Statistics Grid */}
+          <div className="mb-6 grid grid-cols-2 gap-4">
+            {/* Luas Wilayah - Hektar (Primary) */}
+            <StatCard
+              icon={<Ruler className="h-5 w-5 text-green-600" />}
+              label="Luas Wilayah"
+              value={village.luasHektar ? formatNumber(Math.round(village.luasHektar)) : formatArea(village.area, "km2")}
+              unit={village.luasHektar ? "Ha" : undefined}
+            />
+            
+            {/* Luas dalam km² */}
+            <StatCard
+              icon={<Home className="h-5 w-5 text-teal-600" />}
+              label="Luas (km²)"
+              value={formatArea(village.area, "km2")}
+            />
+            
+            {/* Jumlah Penduduk */}
+            <StatCard
+              icon={<Users className="h-5 w-5 text-blue-600" />}
+              label="Jumlah Penduduk"
+              value={hasPopulationData ? formatNumber(village.population) : "-"}
+              unit={hasPopulationData ? "jiwa" : undefined}
+              note={!hasPopulationData ? "Belum tersedia" : undefined}
+            />
+            
+            {/* Kepadatan */}
+            <StatCard
+              icon={<TrendingUp className="h-5 w-5 text-purple-600" />}
+              label="Kepadatan"
+              value={density ? formatNumber(density) : "-"}
+              unit={density ? "jiwa/km²" : undefined}
+              note={!density ? "Belum tersedia" : undefined}
+            />
+          </div>
+
+          {/* Location & Administrative Codes */}
+          <div className="mb-6">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+              <MapPin className="h-4 w-4" />
+              Lokasi Administratif
+            </h3>
+            <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 space-y-1">
+              <p>
+                <span className="text-gray-500">Kecamatan:</span>{" "}
+                {village.subDistrictName}
+              </p>
+              <p>
+                <span className="text-gray-500">Kabupaten/Kota:</span>{" "}
+                {village.districtName}
+              </p>
+              <p>
+                <span className="text-gray-500">Provinsi:</span> Nusa Tenggara Barat
+              </p>
+            </div>
+          </div>
+          
+          {/* Kode BPS */}
+          <div className="mb-6">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+              <Hash className="h-4 w-4" />
+              Kode Wilayah (BPS)
+            </h3>
+            <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 space-y-1">
+              <p>
+                <span className="text-gray-500">Kode Desa:</span>{" "}
+                <code className="rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs">
+                  {village.kodeBpsDesa || village.code}
+                </code>
+              </p>
+              {village.kodeBpsKecamatan && (
+                <p>
+                  <span className="text-gray-500">Kode Kecamatan:</span>{" "}
+                  <code className="rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs">
+                    {village.kodeBpsKecamatan}
+                  </code>
+                </p>
+              )}
+              {village.kodeBpsKabupaten && (
+                <p>
+                  <span className="text-gray-500">Kode Kabupaten:</span>{" "}
+                  <code className="rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs">
+                    {village.kodeBpsKabupaten}
+                  </code>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Data Availability Notice */}
+          {(!hasPopulationData || !hasIdmData) && (
+            <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 text-amber-600 shrink-0" />
+                <div className="text-xs text-amber-800">
+                  <p className="font-medium">Data belum lengkap</p>
+                  <ul className="mt-1 list-disc list-inside space-y-0.5">
+                    {!hasPopulationData && <li>Data populasi belum diimport</li>}
+                    {!hasIdmData && <li>Data IDM belum diimport dari Kemendesa</li>}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Placeholder for more data */}
+          <div className="rounded-lg border-2 border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
+            <p>Data statistik lengkap akan ditampilkan di sini</p>
+            <p className="mt-1 text-xs">(Pertanian, UKM, Fasilitas, dll)</p>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Stat Card component for displaying individual statistics
+ */
+function StatCard({
+  icon,
+  label,
+  value,
+  unit,
+  note,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string;
+}) {
+  return (
+    <div className="rounded-lg bg-gray-50 p-3">
+      <div className="mb-1 flex items-center gap-2">
+        {icon}
+        <span className="text-xs text-gray-500">{label}</span>
+      </div>
+      <div className="text-lg font-bold text-gray-800">
+        {value}
+        {unit && <span className="ml-1 text-xs font-normal text-gray-500">{unit}</span>}
+      </div>
+      {note && <div className="mt-0.5 text-xs text-amber-600">{note}</div>}
+    </div>
+  );
+}
+
+export default VillageDetailPanel;
