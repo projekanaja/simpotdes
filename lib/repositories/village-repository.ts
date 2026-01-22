@@ -9,7 +9,8 @@ import type {
   VillageDTO, 
   VillageFilter, 
   RegencyStats, 
-  IdmStatusCount 
+  IdmStatusCount,
+  PaginatedResult 
 } from '@/types/repositories';
 import type { VillageFeature, IDMStatus } from '@/types/domain';
 
@@ -55,6 +56,65 @@ export class VillageRepository implements IVillageRepository {
       createdAt: v.createdAt,
       updatedAt: v.updatedAt,
     }));
+  }
+
+  /**
+   * Find villages with pagination support
+   */
+  async findAllPaginated(filter?: VillageFilter): Promise<PaginatedResult<VillageDTO>> {
+    const page = filter?.page || 1;
+    const limit = filter?.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const where: Record<string, unknown> = {};
+    
+    if (filter?.regencyName) {
+      where.regencyName = filter.regencyName;
+    }
+    if (filter?.districtName) {
+      where.districtName = filter.districtName;
+    }
+    if (filter?.idmStatus) {
+      where.idmStatus = filter.idmStatus;
+    }
+    if (filter?.search) {
+      where.name = { contains: filter.search, mode: 'insensitive' };
+    }
+
+    const [villages, total] = await Promise.all([
+      prisma.village.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        skip,
+        take: limit,
+      }),
+      prisma.village.count({ where }),
+    ]);
+
+    return {
+      data: villages.map(v => ({
+        id: v.id,
+        name: v.name,
+        districtName: v.districtName,
+        regencyName: v.regencyName,
+        provinceName: v.provinceName,
+        centerLat: v.centerLat,
+        centerLng: v.centerLng,
+        population: v.population,
+        area: v.area,
+        idmStatus: v.idmStatus,
+        idmScore: v.idmScore,
+        povertyRate: v.povertyRate,
+        createdAt: v.createdAt,
+        updatedAt: v.updatedAt,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async findById(id: string): Promise<VillageDTO | null> {

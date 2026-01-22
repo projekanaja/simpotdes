@@ -131,6 +131,48 @@ export default function ImportPage() {
     setImportResult(null);
   };
 
+  const handleDownloadTemplate = () => {
+    let headers: string[] = [];
+    let exampleRow: string[] = [];
+    let fileName = '';
+
+    switch (selectedType) {
+      case 'idm':
+        headers = ['KODE_DESA', 'SKOR_IDM', 'STATUS_IDM'];
+        exampleRow = ['5201012001', '0.7523', 'MAJU'];
+        fileName = 'template_data_idm.csv';
+        break;
+      case 'population':
+        headers = ['KODE_DESA', 'JUMLAH_PENDUDUK', 'TAHUN'];
+        exampleRow = ['5201012001', '1500', '2024'];
+        fileName = 'template_data_populasi.csv';
+        break;
+      case 'potentials':
+        headers = ['KODE_DESA', 'POTENSI_UTAMA', 'KOMODITAS_UNGGULAN'];
+        exampleRow = ['5201012001', 'PERTANIAN', 'PADI'];
+        fileName = 'template_data_potensi.csv';
+        break;
+    }
+
+    const csvContent = [
+      headers.join(','),
+      exampleRow.join(',')
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', fileName);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  };
+
   return (
     <div className="p-6">
       {/* Header */}
@@ -289,30 +331,6 @@ export default function ImportPage() {
 
         {/* Instructions - Right Column */}
         <div className="space-y-6">
-          {/* IDM Specific Instructions */}
-          {selectedType === 'idm' && (
-            <div className="rounded-xl bg-white p-6 shadow-sm">
-              <h2 className="mb-4 text-lg font-semibold text-gray-800">Format Data IDM</h2>
-              <p className="mb-3 text-sm text-gray-600">
-                File CSV harus memiliki kolom berikut:
-              </p>
-              <div className="rounded-lg bg-gray-50 p-3 text-xs font-mono">
-                <p className="text-gray-600">KODE_DESA, SKOR_IDM, STATUS_IDM</p>
-                <p className="mt-1 text-gray-500">Contoh:</p>
-                <p className="text-gray-700">5201010001, 0.7523, MAJU</p>
-              </div>
-              <div className="mt-4 space-y-2 text-sm text-gray-600">
-                <p><strong>Status IDM valid:</strong></p>
-                <ul className="ml-4 list-disc text-xs">
-                  <li>MANDIRI</li>
-                  <li>MAJU</li>
-                  <li>BERKEMBANG</li>
-                  <li>TERTINGGAL</li>
-                  <li>SANGAT TERTINGGAL</li>
-                </ul>
-              </div>
-            </div>
-          )}
 
           <div className="rounded-xl bg-white p-6 shadow-sm">
             <h2 className="mb-4 text-lg font-semibold text-gray-800">Panduan Import</h2>
@@ -341,9 +359,12 @@ export default function ImportPage() {
             <p className="mb-4 text-sm text-gray-600">
               Gunakan template berikut untuk memastikan format data sesuai:
             </p>
-            <button className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100">
+            <button 
+              onClick={handleDownloadTemplate}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
+            >
               <Download className="h-4 w-4" />
-              Template Data Desa.xlsx
+              Download Template CSV
             </button>
           </div>
 

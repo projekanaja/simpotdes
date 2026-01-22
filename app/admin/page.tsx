@@ -156,9 +156,9 @@ export default async function AdminDashboardPage() {
                 regencyStats.map((stat) => (
                   <tr key={stat.regencyName} className="border-b last:border-0">
                     <td className="py-3 font-medium text-gray-800">{stat.regencyName}</td>
-                    <td className="py-3 text-right">{stat.totalVillages}</td>
-                    <td className="py-3 text-right">{formatNumber(stat.totalPopulation)}</td>
-                    <td className="py-3 text-right">{stat.avgIdmScore.toFixed(2)}</td>
+                    <td className="py-3 text-right text-gray-600">{stat.totalVillages}</td>
+                    <td className="py-3 text-right text-gray-600">{formatNumber(stat.totalPopulation)}</td>
+                    <td className="py-3 text-right text-gray-600">{stat.avgIdmScore.toFixed(2)}</td>
                     <td className="py-3 text-center">
                       <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">
                         {stat.statusCounts.mandiri}

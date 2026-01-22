@@ -17,6 +17,21 @@ export interface VillageFilter {
   districtName?: string;
   idmStatus?: IDMStatus;
   search?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Paginated response wrapper
+ */
+export interface PaginatedResult<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 /**

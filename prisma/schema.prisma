@@ -181,3 +181,38 @@ model PublicFacility {
   
   createdAt   DateTime @default(now())
 }
+
+// GeoJSON Upload metadata
+model GeoJSONUpload {
+  id            String   @id @default(cuid())
+  name          String   // User-provided name or filename
+  fileName      String   // Original filename
+  featureCount  Int      // Number of features in the GeoJSON
+  matchedCount  Int      @default(0) // Villages matched
+  unmatchedCount Int     @default(0) // Features not matched
+  fileSize      Int      // Size in bytes
+  
+  status        GeoJSONUploadStatus @default(PROCESSING)
+  errorMessage  String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum GeoJSONUploadStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// System Settings (Key-Value Store)
+model SystemSetting {
+  key         String   @id
+  value       String   @db.Text
+  description String?
+  category    String   @default("general") // general, map, security, notification
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+}

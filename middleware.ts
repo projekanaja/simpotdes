@@ -105,16 +105,27 @@ export function middleware(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   
   // Content Security Policy (relaxed for Google Maps)
-  response.headers.set(
-    'Content-Security-Policy',
-    "default-src 'self'; " +
-    "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com; " +
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "img-src 'self' data: blob: https: https://maps.googleapis.com https://maps.gstatic.com; " +
-    "font-src 'self' https://fonts.gstatic.com; " +
-    "connect-src 'self' https://maps.googleapis.com; " +
-    "frame-src 'self' https://www.google.com;"
-  );
+  // In development, use a very permissive CSP
+  const isDev = process.env.NODE_ENV === 'development';
+  
+  if (isDev) {
+    // Development: Allow everything needed for Google Maps
+    response.headers.delete('Content-Security-Policy');
+  } else {
+    // Production: More restrictive CSP
+    response.headers.set(
+      'Content-Security-Policy',
+      "default-src 'self'; " +
+      "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://maps.googleapis.com https://*.gstatic.com blob:; " +
+      "worker-src 'self' blob:; " +
+      "child-src 'self' blob:; " +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "img-src 'self' data: blob: https: https://maps.googleapis.com https://*.gstatic.com https://*.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; " +
+      "connect-src 'self' https://maps.googleapis.com https://*.gstatic.com https://*.googleapis.com; " +
+      "frame-src 'self' https://www.google.com;"
+    );
+  }
   
   return response;
 }

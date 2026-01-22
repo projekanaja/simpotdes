@@ -15,6 +15,7 @@ import {
   LogOut,
   MapPin
 } from 'lucide-react';
+import { ToastProvider } from '@/components/shared';
 
 // TODO: Add actual auth check
 async function getSession() {
@@ -81,7 +82,9 @@ export default async function AdminLayout({
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
-        {children}
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </main>
     </div>
   );

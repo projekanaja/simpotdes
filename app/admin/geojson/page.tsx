@@ -5,54 +5,93 @@
 
 'use client';
 
-import { useState, useCallback } from 'react';
-import { Upload, Map, CheckCircle2, AlertCircle, X, Eye, Trash2 } from 'lucide-react';
+import { useState, useCallback, useEffect } from 'react';
+import { Map, Eye, Trash2, RefreshCw } from 'lucide-react';
+import { 
+  PageHeader, 
+  Card, 
+  CardGrid,
+  FileDropZone, 
+  SuccessAlert, 
+  WarningBox,
+  UploadButton,
+  CodeBlock,
+  LinkList,
+  ErrorAlert,
+} from '@/app/_components';
+import { importGeoJSON, getGeoJSONUploads, deleteGeoJSONUpload, getGeometryStats } from '@/actions/geojson-actions';
+
+interface GeoJSONUpload {
+  id: string;
+  name: string;
+  fileName: string;
+  featureCount: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  fileSize: number;
+  status: 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  errorMessage: string | null;
+  createdAt: Date;
+}
+
+interface GeometryStats {
+  totalVillages: number;
+  withGeometry: number;
+  withoutGeometry: number;
+}
 
 export default function GeoJSONPage() {
-  const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [previewData, setPreviewData] = useState<{ featureCount: number; bounds: string } | null>(null);
+  const [importResult, setImportResult] = useState<{ matched: number; unmatched: number; errors: string[] } | null>(null);
+  
+  // Data state
+  const [uploads, setUploads] = useState<GeoJSONUpload[]>([]);
+  const [stats, setStats] = useState<GeometryStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
+  // Load data on mount
+  useEffect(() => {
+    loadData();
   }, []);
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  }, []);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile && (droppedFile.name.endsWith('.geojson') || droppedFile.name.endsWith('.json'))) {
-      processFile(droppedFile);
-    } else {
-      setErrorMessage('Format file tidak didukung. Gunakan .geojson atau .json');
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const [uploadsResult, statsResult] = await Promise.all([
+        getGeoJSONUploads(),
+        getGeometryStats(),
+      ]);
+      
+      if (uploadsResult.success && uploadsResult.data) {
+        setUploads(uploadsResult.data);
+      }
+      if (statsResult.success && statsResult.data) {
+        setStats(statsResult.data);
+      }
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  const validateGeoJSON = useCallback((file: File): boolean => {
+    return file.name.endsWith('.geojson') || file.name.endsWith('.json');
   }, []);
 
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile && (selectedFile.name.endsWith('.geojson') || selectedFile.name.endsWith('.json'))) {
-      processFile(selectedFile);
-    } else {
-      setErrorMessage('Format file tidak didukung. Gunakan .geojson atau .json');
-    }
-  }, []);
-
-  const processFile = async (file: File) => {
-    setFile(file);
+  const handleFileSelect = useCallback(async (selectedFile: File) => {
+    setFile(selectedFile);
     setUploadStatus('idle');
     setErrorMessage('');
+    setSuccessMessage('');
+    setImportResult(null);
 
     try {
-      const text = await file.text();
+      const text = await selectedFile.text();
       const geojson = JSON.parse(text);
       
       if (geojson.type !== 'FeatureCollection') {
@@ -61,196 +100,84 @@ export default function GeoJSONPage() {
 
       setPreviewData({
         featureCount: geojson.features?.length || 0,
-        bounds: 'Lombok, NTB' // Simplified for now
+        bounds: 'Akan dideteksi setelah upload'
       });
     } catch {
       setErrorMessage('File GeoJSON tidak valid');
       setFile(null);
       setPreviewData(null);
     }
-  };
+  }, []);
 
   const handleUpload = async () => {
     if (!file) return;
 
     setUploadStatus('uploading');
+    setErrorMessage('');
+    setSuccessMessage('');
+    setImportResult(null);
     
-    // TODO: Implement actual upload logic
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    try {
+      const content = await file.text();
+      const result = await importGeoJSON(content, file.name);
+      
+      if (result.success) {
+        setUploadStatus('success');
+        setSuccessMessage(`Berhasil memproses ${result.total} fitur: ${result.matched} cocok, ${result.unmatched} tidak cocok`);
+        setImportResult({
+          matched: result.matched || 0,
+          unmatched: result.unmatched || 0,
+          errors: result.errors || [],
+        });
+        // Reload data
+        await loadData();
+      } else {
+        setUploadStatus('error');
+        setErrorMessage(result.error || 'Gagal import GeoJSON');
+      }
+    } catch (error) {
+      setUploadStatus('error');
+      setErrorMessage(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Hapus record upload ini?')) return;
     
-    setUploadStatus('success');
+    try {
+      const result = await deleteGeoJSONUpload(id);
+      if (result.success) {
+        setUploads(uploads.filter(u => u.id !== id));
+      }
+    } catch (error) {
+      console.error('Error deleting upload:', error);
+    }
   };
 
   const clearFile = () => {
     setFile(null);
     setUploadStatus('idle');
     setErrorMessage('');
+    setSuccessMessage('');
     setPreviewData(null);
+    setImportResult(null);
   };
 
-  // Mock uploaded boundaries
-  const uploadedBoundaries = [
-    { id: 1, name: 'Batas Desa Lombok Barat', featureCount: 112, uploadedAt: '2026-01-20', size: '2.4 MB' },
-    { id: 2, name: 'Batas Desa Lombok Tengah', featureCount: 127, uploadedAt: '2026-01-18', size: '2.8 MB' },
-  ];
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  };
 
-  return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-800">GeoJSON Manager</h1>
-        <p className="text-gray-500">Upload dan kelola data batas wilayah desa</p>
-      </div>
+  const formatDate = (date: Date): string => {
+    return new Date(date).toLocaleDateString('id-ID', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Upload Area */}
-        <div className="lg:col-span-2">
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-gray-800">Upload GeoJSON</h2>
-            
-            {/* Drop Zone */}
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`relative rounded-lg border-2 border-dashed p-8 text-center transition ${
-                isDragging 
-                  ? 'border-blue-500 bg-blue-50' 
-                  : 'border-gray-300 hover:border-gray-400'
-              }`}
-            >
-              {!file ? (
-                <>
-                  <Map className="mx-auto h-12 w-12 text-gray-400" />
-                  <p className="mt-4 text-gray-600">
-                    Drag & drop file GeoJSON di sini, atau{' '}
-                    <label className="cursor-pointer text-blue-600 hover:underline">
-                      pilih file
-                      <input
-                        type="file"
-                        accept=".geojson,.json"
-                        onChange={handleFileSelect}
-                        className="hidden"
-                      />
-                    </label>
-                  </p>
-                  <p className="mt-2 text-sm text-gray-400">
-                    Format: GeoJSON FeatureCollection (Max 50MB)
-                  </p>
-                </>
-              ) : (
-                <div className="flex items-center justify-center gap-4">
-                  <Map className="h-12 w-12 text-emerald-500" />
-                  <div className="text-left">
-                    <p className="font-medium text-gray-800">{file.name}</p>
-                    <p className="text-sm text-gray-500">
-                      {(file.size / 1024 / 1024).toFixed(2)} MB
-                      {previewData && ` • ${previewData.featureCount} fitur`}
-                    </p>
-                  </div>
-                  <button
-                    onClick={clearFile}
-                    className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Preview Info */}
-            {previewData && (
-              <div className="mt-4 rounded-lg bg-blue-50 p-4">
-                <h3 className="font-medium text-blue-800">Preview Data</h3>
-                <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-blue-600">Jumlah Fitur:</span>
-                    <span className="ml-2 font-medium text-blue-900">{previewData.featureCount}</span>
-                  </div>
-                  <div>
-                    <span className="text-blue-600">Area:</span>
-                    <span className="ml-2 font-medium text-blue-900">{previewData.bounds}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Error Message */}
-            {errorMessage && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-red-600">
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{errorMessage}</span>
-              </div>
-            )}
-
-            {/* Upload Status */}
-            {uploadStatus === 'success' && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-emerald-600">
-                <CheckCircle2 className="h-5 w-5" />
-                <span className="text-sm">GeoJSON berhasil diupload! Batas wilayah telah diperbarui.</span>
-              </div>
-            )}
-
-            {/* Upload Button */}
-            {file && uploadStatus !== 'success' && (
-              <button
-                onClick={handleUpload}
-                disabled={uploadStatus === 'uploading'}
-                className="mt-4 w-full rounded-lg bg-blue-600 py-3 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
-              >
-                {uploadStatus === 'uploading' ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Memproses...
-                  </span>
-                ) : (
-                  'Upload & Proses GeoJSON'
-                )}
-              </button>
-            )}
-          </div>
-
-          {/* Uploaded Files List */}
-          <div className="mt-6 rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-gray-800">Data Batas Wilayah Terupload</h2>
-            
-            <div className="space-y-3">
-              {uploadedBoundaries.map((boundary) => (
-                <div key={boundary.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-emerald-100 p-2">
-                      <Map className="h-5 w-5 text-emerald-600" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-800">{boundary.name}</p>
-                      <p className="text-sm text-gray-500">
-                        {boundary.featureCount} desa • {boundary.size} • {boundary.uploadedAt}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button className="rounded p-2 text-gray-400 hover:bg-blue-50 hover:text-blue-600" title="Preview">
-                      <Eye className="h-4 w-4" />
-                    </button>
-                    <button className="rounded p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Hapus">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Instructions */}
-        <div className="space-y-6">
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-gray-800">Format GeoJSON</h2>
-            <p className="mb-3 text-sm text-gray-600">
-              File GeoJSON harus berupa FeatureCollection dengan properti berikut:
-            </p>
-            <div className="rounded-lg bg-gray-900 p-4 text-xs text-gray-300">
-              <pre>{`{
+  const geoJsonExample = `{
   "type": "FeatureCollection",
   "features": [{
     "type": "Feature",
@@ -264,44 +191,216 @@ export default function GeoJSONPage() {
       "coordinates": [...]
     }
   }]
-}`}</pre>
-            </div>
-          </div>
+}`;
 
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-gray-800">Sumber Data</h2>
-            <ul className="space-y-2 text-sm text-gray-600">
-              <li className="flex items-start gap-2">
-                <span className="text-emerald-500">•</span>
-                <a href="https://tanahair.indonesia.go.id" target="_blank" rel="noopener" className="text-blue-600 hover:underline">
-                  BIG Tanah Air Indonesia
-                </a>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-emerald-500">•</span>
-                <a href="https://gadm.org" target="_blank" rel="noopener" className="text-blue-600 hover:underline">
-                  GADM Database
-                </a>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-emerald-500">•</span>
-                <a href="https://www.openstreetmap.org" target="_blank" rel="noopener" className="text-blue-600 hover:underline">
-                  OpenStreetMap
-                </a>
-              </li>
-            </ul>
-          </div>
+  const dataSourceLinks = [
+    { label: 'BIG Tanah Air Indonesia', href: 'https://tanahair.indonesia.go.id', external: true },
+    { label: 'GADM Database', href: 'https://gadm.org', external: true },
+    { label: 'OpenStreetMap', href: 'https://www.openstreetmap.org', external: true },
+  ];
 
-          <div className="rounded-xl bg-amber-50 p-6">
-            <h3 className="mb-2 font-semibold text-amber-800">⚠️ Catatan Penting</h3>
-            <ul className="space-y-1 text-sm text-amber-700">
-              <li>• Gunakan sistem koordinat WGS84 (EPSG:4326)</li>
-              <li>• Pastikan kode desa sesuai dengan data di database</li>
-              <li>• File besar mungkin memerlukan waktu proses lebih lama</li>
-            </ul>
+  const warningItems = [
+    'Gunakan sistem koordinat WGS84 (EPSG:4326)',
+    'Pastikan KODE_DESA sesuai dengan data di database',
+    'File besar mungkin memerlukan waktu proses lebih lama',
+  ];
+
+  return (
+    <div className="p-6">
+      <PageHeader 
+        title="GeoJSON Manager"
+        description="Upload dan kelola data batas wilayah desa"
+      />
+
+      {/* Stats Cards */}
+      {stats && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <p className="text-sm text-gray-500">Total Desa</p>
+            <p className="text-2xl font-bold text-gray-800">{stats.totalVillages}</p>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <p className="text-sm text-gray-500">Sudah Ada Batas</p>
+            <p className="text-2xl font-bold text-emerald-600">{stats.withGeometry}</p>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <p className="text-sm text-gray-500">Belum Ada Batas</p>
+            <p className="text-2xl font-bold text-amber-600">{stats.withoutGeometry}</p>
           </div>
         </div>
-      </div>
+      )}
+
+      <CardGrid cols={3}>
+        {/* Upload Area */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card title="Upload GeoJSON">
+            <FileDropZone
+              accept=".geojson,.json"
+              acceptText=".geojson, .json"
+              maxSizeText="Max 50MB"
+              emptyIcon={<Map className="mx-auto h-12 w-12 text-gray-400" />}
+              fileIcon={<Map className="h-12 w-12 text-emerald-500" />}
+              validateFile={validateGeoJSON}
+              invalidFileMessage="Format file tidak didukung. Gunakan .geojson atau .json"
+              file={file}
+              fileInfo={previewData ? `${previewData.featureCount} fitur` : undefined}
+              errorMessage={errorMessage}
+              onFileSelect={handleFileSelect}
+              onFileClear={clearFile}
+              onErrorClear={() => setErrorMessage('')}
+            />
+
+            {/* Preview Info */}
+            {previewData && (
+              <div className="mt-4 rounded-lg bg-blue-50 p-4">
+                <h3 className="font-medium text-blue-800">Preview Data</h3>
+                <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-blue-600">Jumlah Fitur:</span>
+                    <span className="ml-2 font-medium text-blue-900">{previewData.featureCount}</span>
+                  </div>
+                  <div>
+                    <span className="text-blue-600">Status:</span>
+                    <span className="ml-2 font-medium text-blue-900">{previewData.bounds}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Upload Status */}
+            {uploadStatus === 'success' && successMessage && (
+              <div className="mt-4">
+                <SuccessAlert message={successMessage}>
+                  {importResult && (
+                    <div className="mt-3 space-y-1 text-sm">
+                      <p>✅ Berhasil dicocokkan: <strong>{importResult.matched}</strong> desa</p>
+                      {importResult.unmatched > 0 && (
+                        <p>⚠️ Tidak cocok: <strong>{importResult.unmatched}</strong> fitur</p>
+                      )}
+                      {importResult.errors.length > 0 && (
+                        <div className="mt-2">
+                          <p className="text-amber-600">Detail:</p>
+                          <ul className="ml-4 list-disc text-xs text-amber-600 max-h-32 overflow-y-auto">
+                            {importResult.errors.slice(0, 10).map((err, i) => (
+                              <li key={i}>{err}</li>
+                            ))}
+                            {importResult.errors.length > 10 && (
+                              <li>...dan {importResult.errors.length - 10} lainnya</li>
+                            )}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </SuccessAlert>
+              </div>
+            )}
+
+            {uploadStatus === 'error' && errorMessage && (
+              <div className="mt-4">
+                <ErrorAlert message={errorMessage} />
+              </div>
+            )}
+
+            {/* Upload Button */}
+            {file && uploadStatus !== 'success' && (
+              <div className="mt-4">
+                <UploadButton
+                  label="Upload & Proses GeoJSON"
+                  loadingLabel="Memproses..."
+                  status={uploadStatus}
+                  onClick={handleUpload}
+                />
+              </div>
+            )}
+          </Card>
+
+          {/* Uploaded Files List */}
+          <Card title="Riwayat Upload">
+            <div className="mb-4 flex justify-end">
+              <button
+                onClick={loadData}
+                disabled={isLoading}
+                className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
+
+            {isLoading ? (
+              <div className="py-8 text-center text-gray-400">Memuat data...</div>
+            ) : uploads.length === 0 ? (
+              <div className="py-8 text-center text-gray-400">Belum ada riwayat upload</div>
+            ) : (
+              <div className="space-y-3">
+                {uploads.map((upload) => (
+                  <div key={upload.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+                    <div className="flex items-center gap-3">
+                      <div className={`rounded-lg p-2 ${
+                        upload.status === 'COMPLETED' ? 'bg-emerald-100' : 
+                        upload.status === 'FAILED' ? 'bg-red-100' : 'bg-yellow-100'
+                      }`}>
+                        <Map className={`h-5 w-5 ${
+                          upload.status === 'COMPLETED' ? 'text-emerald-600' : 
+                          upload.status === 'FAILED' ? 'text-red-600' : 'text-yellow-600'
+                        }`} />
+                      </div>
+                      <div>
+                        <p className="font-medium text-gray-800">{upload.name}</p>
+                        <p className="text-sm text-gray-500">
+                          {upload.featureCount} fitur • 
+                          {upload.status === 'COMPLETED' && ` ${upload.matchedCount} cocok • `}
+                          {formatFileSize(upload.fileSize)} • {formatDate(upload.createdAt)}
+                        </p>
+                        {upload.status === 'FAILED' && upload.errorMessage && (
+                          <p className="text-xs text-red-500 mt-1">{upload.errorMessage}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-full px-2 py-1 text-xs ${
+                        upload.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : 
+                        upload.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                      }`}>
+                        {upload.status === 'COMPLETED' ? 'Selesai' : 
+                         upload.status === 'FAILED' ? 'Gagal' : 'Proses'}
+                      </span>
+                      <button 
+                        onClick={() => handleDelete(upload.id)}
+                        className="rounded p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" 
+                        title="Hapus"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Instructions */}
+        <div className="space-y-6">
+          <CodeBlock 
+            title="Format GeoJSON"
+            description="File GeoJSON harus berupa FeatureCollection dengan properti berikut:"
+          >
+            {geoJsonExample}
+          </CodeBlock>
+
+          <LinkList 
+            title="Sumber Data"
+            links={dataSourceLinks}
+          />
+
+          <WarningBox 
+            title="⚠️ Catatan Penting"
+            items={warningItems}
+          />
+        </div>
+      </CardGrid>
     </div>
   );
 }

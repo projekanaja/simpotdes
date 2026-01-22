@@ -1,15 +1,62 @@
 /**
  * Villages Management Page - Admin CRUD for village data
- * Server Component with data table
+ * Server Component with pagination
  */
 
 import Link from 'next/link';
-import { Plus, Search, Filter, Download, Edit2, Trash2, Eye } from 'lucide-react';
-import { getVillages } from '@/actions/village-actions';
+import { Plus, Search, Filter, Download, Edit2, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getVillagesPaginated } from '@/actions/village-actions';
+import type { IDMStatus } from '@/types/domain';
+import { PageSizeSelector } from './_components/PageSizeSelector';
+import { DeleteVillageButton } from './_components/DeleteVillageButton';
 
-export default async function VillagesPage() {
-  const result = await getVillages();
-  const villages = result.success ? result.data ?? [] : [];
+interface PageProps {
+  searchParams: Promise<{
+    page?: string;
+    limit?: string;
+    search?: string;
+    regency?: string;
+    idmStatus?: string;
+  }>;
+}
+
+export default async function VillagesPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const page = parseInt(params.page || '1', 10);
+  const limit = parseInt(params.limit || '20', 10);
+  const search = params.search || '';
+  const regency = params.regency || '';
+  const idmStatus = params.idmStatus as IDMStatus | undefined;
+
+  const result = await getVillagesPaginated({
+    page,
+    limit,
+    search: search || undefined,
+    regencyName: regency || undefined,
+    idmStatus: idmStatus || undefined,
+  });
+
+  const villages = result.success && result.data ? result.data.data : [];
+  const pagination = result.success && result.data ? result.data.pagination : {
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 0,
+  };
+
+  // Build query string for pagination links
+  const buildQueryString = (newPage: number) => {
+    const params = new URLSearchParams();
+    params.set('page', newPage.toString());
+    params.set('limit', limit.toString());
+    if (search) params.set('search', search);
+    if (regency) params.set('regency', regency);
+    if (idmStatus) params.set('idmStatus', idmStatus);
+    return params.toString();
+  };
+
+  const startItem = (pagination.page - 1) * pagination.limit + 1;
+  const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
 
   return (
     <div className="p-6">
@@ -35,36 +82,49 @@ export default async function VillagesPage() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex flex-wrap gap-4">
+      <form className="mb-6 flex flex-wrap gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
+            name="search"
+            defaultValue={search}
             placeholder="Cari nama desa..."
-            className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
-        <select className="rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
-          <option value="">Semua Kabupaten</option>
+        <select 
+          name="regency"
+          defaultValue={regency}
+          className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        >
+          <option value="" className="text-gray-500">Semua Kabupaten</option>
           <option value="Kota Mataram">Kota Mataram</option>
           <option value="Lombok Barat">Lombok Barat</option>
           <option value="Lombok Tengah">Lombok Tengah</option>
           <option value="Lombok Timur">Lombok Timur</option>
           <option value="Lombok Utara">Lombok Utara</option>
         </select>
-        <select className="rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
-          <option value="">Semua Status IDM</option>
+        <select 
+          name="idmStatus"
+          defaultValue={idmStatus}
+          className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        >
+          <option value="" className="text-gray-500">Semua Status IDM</option>
           <option value="MANDIRI">Mandiri</option>
           <option value="MAJU">Maju</option>
           <option value="BERKEMBANG">Berkembang</option>
           <option value="TERTINGGAL">Tertinggal</option>
           <option value="SANGAT_TERTINGGAL">Sangat Tertinggal</option>
         </select>
-        <button className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+        <button 
+          type="submit"
+          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+        >
           <Filter className="h-4 w-4" />
-          Filter Lanjutan
+          Terapkan Filter
         </button>
-      </div>
+      </form>
 
       {/* Data Table */}
       <div className="rounded-xl bg-white shadow-sm">
@@ -125,12 +185,10 @@ export default async function VillagesPage() {
                         >
                           <Edit2 className="h-4 w-4" />
                         </Link>
-                        <button
-                          className="rounded p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                          title="Hapus"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <DeleteVillageButton 
+                          villageId={village.id} 
+                          villageName={village.name} 
+                        />
                       </div>
                     </td>
                   </tr>
@@ -141,24 +199,116 @@ export default async function VillagesPage() {
         </div>
 
         {/* Pagination */}
-        {villages.length > 0 && (
+        {pagination.total > 0 && (
           <div className="flex items-center justify-between border-t px-6 py-4">
             <p className="text-sm text-gray-500">
-              Menampilkan <span className="font-medium">{villages.length}</span> desa
+              Menampilkan <span className="font-medium">{startItem}</span> - <span className="font-medium">{endItem}</span> dari{' '}
+              <span className="font-medium">{pagination.total.toLocaleString('id-ID')}</span> desa
             </p>
-            <div className="flex gap-2">
-              <button className="rounded-lg border border-gray-300 px-3 py-1 text-sm text-gray-600 hover:bg-gray-50" disabled>
-                Sebelumnya
-              </button>
-              <button className="rounded-lg border border-gray-300 px-3 py-1 text-sm text-gray-600 hover:bg-gray-50" disabled>
-                Selanjutnya
-              </button>
+            <div className="flex items-center gap-2">
+              {/* Page size selector */}
+              <PageSizeSelector limit={limit} />
+              
+              <span className="text-sm text-gray-500">per halaman</span>
+              
+              <div className="ml-4 flex gap-1">
+                {/* First page */}
+                <Link
+                  href={`/admin/villages?${buildQueryString(1)}`}
+                  className={`rounded-lg border border-gray-300 px-3 py-1.5 text-sm transition ${
+                    pagination.page === 1
+                      ? 'pointer-events-none bg-gray-100 text-gray-400'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  Pertama
+                </Link>
+                
+                {/* Previous page */}
+                <Link
+                  href={`/admin/villages?${buildQueryString(pagination.page - 1)}`}
+                  className={`flex items-center rounded-lg border border-gray-300 px-2 py-1.5 text-sm transition ${
+                    pagination.page === 1
+                      ? 'pointer-events-none bg-gray-100 text-gray-400'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Link>
+                
+                {/* Page numbers */}
+                {generatePageNumbers(pagination.page, pagination.totalPages).map((pageNum, idx) => (
+                  pageNum === '...' ? (
+                    <span key={`ellipsis-${idx}`} className="px-2 py-1.5 text-gray-400">...</span>
+                  ) : (
+                    <Link
+                      key={pageNum}
+                      href={`/admin/villages?${buildQueryString(pageNum as number)}`}
+                      className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+                        pagination.page === pageNum
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      {pageNum}
+                    </Link>
+                  )
+                ))}
+                
+                {/* Next page */}
+                <Link
+                  href={`/admin/villages?${buildQueryString(pagination.page + 1)}`}
+                  className={`flex items-center rounded-lg border border-gray-300 px-2 py-1.5 text-sm transition ${
+                    pagination.page === pagination.totalPages
+                      ? 'pointer-events-none bg-gray-100 text-gray-400'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+                
+                {/* Last page */}
+                <Link
+                  href={`/admin/villages?${buildQueryString(pagination.totalPages)}`}
+                  className={`rounded-lg border border-gray-300 px-3 py-1.5 text-sm transition ${
+                    pagination.page === pagination.totalPages
+                      ? 'pointer-events-none bg-gray-100 text-gray-400'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  Terakhir
+                </Link>
+              </div>
             </div>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/**
+ * Generate page numbers with ellipsis
+ */
+function generatePageNumbers(current: number, total: number): (number | string)[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  
+  const pages: (number | string)[] = [];
+  
+  if (current <= 4) {
+    // Near the start
+    pages.push(1, 2, 3, 4, 5, '...', total);
+  } else if (current >= total - 3) {
+    // Near the end
+    pages.push(1, '...', total - 4, total - 3, total - 2, total - 1, total);
+  } else {
+    // In the middle
+    pages.push(1, '...', current - 1, current, current + 1, '...', total);
+  }
+  
+  return pages;
 }
 
 function IdmBadge({ status }: { status: string }) {
