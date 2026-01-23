@@ -27,13 +27,15 @@ COPY . .
 ARG NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 
+# Dummy DATABASE_URL for build time validation - actual URL is provided at runtime
+# This allows env.ts validation to pass during build
+ARG DATABASE_URL="postgresql://postgres:postgres@localhost:5432/simpotdes"
+ENV DATABASE_URL=$DATABASE_URL
+
 # Disable telemetry during the build.
 ENV NEXT_TELEMETRY_DISABLED 1
 
-# Provide dummy DATABASE_URL for build validation (not used at runtime)
-ENV DATABASE_URL="postgresql://postgres:postgres@localhost:5432/simpotdes"
-
-# Generate Prisma Client
+# Generate Prisma Client (does not require DATABASE_URL)
 RUN bun prisma generate
 
 # Build the application

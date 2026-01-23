@@ -6,6 +6,10 @@
 import { HomePage } from "./_components/HomePage";
 import { getVillagesGeoJSON, getRegencyStats, getIdmStatusDistribution } from "@/actions/village-actions";
 
+// Force dynamic rendering - data must be fetched at runtime, not build time
+// This is required because database is not available during Docker build
+export const dynamic = 'force-dynamic';
+
 export default async function Page() {
   // Fetch data from database (Server Component)
   const [geoJsonResult, statsResult, idmResult] = await Promise.all([

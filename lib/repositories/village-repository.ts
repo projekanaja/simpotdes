@@ -146,6 +146,9 @@ export class VillageRepository implements IVillageRepository {
     // Build WHERE clause
     const conditions: string[] = [];
     
+    // Always filter for non-null geometry
+    conditions.push(`geometry IS NOT NULL`);
+    
     if (filter?.regencyName) {
       conditions.push(`"regencyName" = '${filter.regencyName}'`);
     }
@@ -159,9 +162,7 @@ export class VillageRepository implements IVillageRepository {
       conditions.push(`name ILIKE '%${filter.search}%'`);
     }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+    const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
     // Query with PostGIS ST_AsGeoJSON to convert geometry to GeoJSON
     const result = await prisma.$queryRawUnsafe<Array<{

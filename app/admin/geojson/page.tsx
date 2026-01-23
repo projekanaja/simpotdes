@@ -6,7 +6,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
-import { Map, Eye, Trash2, RefreshCw } from 'lucide-react';
+import { Map, Eye, Trash2, RefreshCw, Upload, Database } from 'lucide-react';
 import { 
   PageHeader, 
   Card, 
@@ -19,7 +19,10 @@ import {
   LinkList,
   ErrorAlert,
 } from '@/app/_components';
-import { importGeoJSON, getGeoJSONUploads, deleteGeoJSONUpload, getGeometryStats } from '@/actions/geojson-actions';
+import { importGeoJSON, importBIGGeoJSON, getGeoJSONUploads, deleteGeoJSONUpload, getGeometryStats } from '@/actions/geojson-actions';
+
+// Import mode: 'update' only updates existing, 'upsert' creates new or updates
+type ImportMode = 'update' | 'upsert';
 
 interface GeoJSONUpload {
   id: string;
@@ -45,8 +48,9 @@ export default function GeoJSONPage() {
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [previewData, setPreviewData] = useState<{ featureCount: number; bounds: string } | null>(null);
-  const [importResult, setImportResult] = useState<{ matched: number; unmatched: number; errors: string[] } | null>(null);
+  const [previewData, setPreviewData] = useState<{ featureCount: number; bounds: string; isBigFormat: boolean } | null>(null);
+  const [importResult, setImportResult] = useState<{ matched: number; unmatched: number; imported?: number; errors: string[] } | null>(null);
+  const [importMode, setImportMode] = useState<ImportMode>('upsert');
   
   // Data state
   const [uploads, setUploads] = useState<GeoJSONUpload[]>([]);
@@ -97,10 +101,20 @@ export default function GeoJSONPage() {
       if (geojson.type !== 'FeatureCollection') {
         throw new Error('File harus berupa GeoJSON FeatureCollection');
       }
+      
+      // Detect if it's BIG format
+      const firstFeature = geojson.features?.[0];
+      const isBigFormat = !!(firstFeature?.properties?.KDEPUM || firstFeature?.properties?.KDEBPS || firstFeature?.properties?.WADMKD);
+      
+      // Auto-select mode based on format
+      if (isBigFormat) {
+        setImportMode('upsert');
+      }
 
       setPreviewData({
         featureCount: geojson.features?.length || 0,
-        bounds: 'Akan dideteksi setelah upload'
+        bounds: 'Akan dideteksi setelah upload',
+        isBigFormat,
       });
     } catch {
       setErrorMessage('File GeoJSON tidak valid');
@@ -119,16 +133,32 @@ export default function GeoJSONPage() {
     
     try {
       const content = await file.text();
-      const result = await importGeoJSON(content, file.name);
+      
+      // Use different import function based on mode
+      const result = importMode === 'upsert' 
+        ? await importBIGGeoJSON(content, file.name)
+        : await importGeoJSON(content, file.name);
       
       if (result.success) {
         setUploadStatus('success');
-        setSuccessMessage(`Berhasil memproses ${result.total} fitur: ${result.matched} cocok, ${result.unmatched} tidak cocok`);
-        setImportResult({
-          matched: result.matched || 0,
-          unmatched: result.unmatched || 0,
-          errors: result.errors || [],
-        });
+        
+        if (importMode === 'upsert') {
+          setSuccessMessage(`Berhasil memproses ${result.total} fitur: ${result.imported || 0} baru ditambahkan, ${result.matched || 0} diupdate, ${result.unmatched || 0} dilewati`);
+          setImportResult({
+            matched: result.matched || 0,
+            unmatched: result.unmatched || 0,
+            imported: result.imported || 0,
+            errors: result.errors || [],
+          });
+        } else {
+          setSuccessMessage(`Berhasil memproses ${result.total} fitur: ${result.matched} cocok, ${result.unmatched} tidak cocok`);
+          setImportResult({
+            matched: result.matched || 0,
+            unmatched: result.unmatched || 0,
+            errors: result.errors || [],
+          });
+        }
+        
         // Reload data
         await loadData();
       } else {
@@ -260,8 +290,51 @@ export default function GeoJSONPage() {
                     <span className="ml-2 font-medium text-blue-900">{previewData.featureCount}</span>
                   </div>
                   <div>
-                    <span className="text-blue-600">Status:</span>
-                    <span className="ml-2 font-medium text-blue-900">{previewData.bounds}</span>
+                    <span className="text-blue-600">Format:</span>
+                    <span className="ml-2 font-medium text-blue-900">
+                      {previewData.isBigFormat ? 'BIG (Badan Informasi Geospasial)' : 'Standard GeoJSON'}
+                    </span>
+                  </div>
+                </div>
+                
+                {/* Import Mode Selection */}
+                <div className="mt-4 border-t border-blue-200 pt-4">
+                  <h4 className="mb-2 text-sm font-medium text-blue-800">Mode Import:</h4>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="importMode"
+                        value="upsert"
+                        checked={importMode === 'upsert'}
+                        onChange={() => setImportMode('upsert')}
+                        className="text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Database className="h-4 w-4 text-blue-600" />
+                        <span className="text-sm text-blue-900">
+                          <strong>Import Data Baru</strong>
+                          <span className="text-xs text-blue-600 block">Tambah desa baru atau update yang sudah ada</span>
+                        </span>
+                      </div>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="importMode"
+                        value="update"
+                        checked={importMode === 'update'}
+                        onChange={() => setImportMode('update')}
+                        className="text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Upload className="h-4 w-4 text-blue-600" />
+                        <span className="text-sm text-blue-900">
+                          <strong>Update Saja</strong>
+                          <span className="text-xs text-blue-600 block">Hanya update geometri desa yang sudah ada</span>
+                        </span>
+                      </div>
+                    </label>
                   </div>
                 </div>
               </div>
@@ -273,9 +346,12 @@ export default function GeoJSONPage() {
                 <SuccessAlert message={successMessage}>
                   {importResult && (
                     <div className="mt-3 space-y-1 text-sm">
-                      <p>✅ Berhasil dicocokkan: <strong>{importResult.matched}</strong> desa</p>
+                      {importResult.imported !== undefined && importResult.imported > 0 && (
+                        <p>🆕 Desa baru ditambahkan: <strong>{importResult.imported}</strong></p>
+                      )}
+                      <p>✅ Berhasil diupdate: <strong>{importResult.matched}</strong> desa</p>
                       {importResult.unmatched > 0 && (
-                        <p>⚠️ Tidak cocok: <strong>{importResult.unmatched}</strong> fitur</p>
+                        <p>⚠️ Dilewati: <strong>{importResult.unmatched}</strong> fitur</p>
                       )}
                       {importResult.errors.length > 0 && (
                         <div className="mt-2">

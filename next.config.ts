@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '50mb',
     },
+    // Required to allow large payloads to pass through middleware
+    // even if middleware doesn't read the body
+    middlewareClientMaxBodySize: '50mb',
   },
 };
 
