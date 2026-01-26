@@ -5,6 +5,7 @@
 'use server';
 
 import prisma from '@/lib/db';
+import { any } from 'zod';
 
 // IDM Status mapping
 const IDM_STATUS_MAP: Record<string, string> = {
@@ -33,13 +34,18 @@ interface IDMImportResult {
 function parseCSV(content: string): string[][] {
   const lines = content.split(/\r?\n/).filter(line => line.trim());
   return lines.map(line => {
-    // Handle CSV with quotes and semicolons
+    // Handle CSV with quotes and various delimiters
     const result: string[] = [];
     let current = "";
     let inQuotes = false;
     
-    // Detect delimiter (comma or semicolon)
-    const delimiter = line.includes(';') && !line.includes(',') ? ';' : ',';
+    // Detect delimiter (tab, semicolon, or comma)
+    let delimiter = ',';
+    if (line.includes('\t')) {
+      delimiter = '\t';
+    } else if (line.includes(';') && !line.includes(',')) {
+      delimiter = ';';
+    }
     
     for (const char of line) {
       if (char === '"') {
@@ -129,14 +135,23 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
     
     // Get all villages from database
     const villages = await prisma.village.findMany({
-      select: { id: true, kodeBpsDesa: true }
+      select: { id: true, kodeBpsDesa: true, kodePumDesa: true }
     });
     
-    // Create lookup maps
+    type VillageData = { id: string; kodeBpsDesa: string | null; kodePumDesa: string | null };
+    
+    // Create lookup maps - support multiple formats
     const villageByKodeBps = new Map(
-      villages.filter(v => v.kodeBpsDesa).map(v => [v.kodeBpsDesa!, v])
+      villages.filter((v: any): v is VillageData & { kodeBpsDesa: string } => !!v.kodeBpsDesa).map((v: any) => [v.kodeBpsDesa, v])
     );
-    const villageById = new Map(villages.map(v => [v.id, v]));
+    // Map by ID (which is KDEPUM with dots like "52.71.06.1005")
+    const villageById = new Map(villages.map((v: VillageData) => [v.id, v]));
+    // Map by ID without dots (like "5271061005")
+    const villageByIdNoDots = new Map(villages.map((v: VillageData) => [v.id.replace(/\./g, ''), v]));
+    // Map by kodePumDesa if available
+    const villageByKodePum = new Map(
+      villages.filter((v: any): v is VillageData & { kodePumDesa: string } => !!v.kodePumDesa).map((v: any) => [v.kodePumDesa, v])
+    );
     
     let updated = 0;
     let notFound = 0;
@@ -147,24 +162,33 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
       const row = rows[i];
       if (row.length < 2) continue;
       
-      const kodeDesa = columnIndices.kodeDesa >= 0 
-        ? normalizeKodeDesa(row[columnIndices.kodeDesa]) 
+      // Get raw kode desa from CSV (preserve dots if present)
+      const rawKodeDesa = columnIndices.kodeDesa >= 0 
+        ? row[columnIndices.kodeDesa].replace(/["\s']/g, "").trim()
         : "";
+      
+      // Normalized version without dots
+      const kodeDesa = rawKodeDesa.replace(/\./g, "");
       
       if (!kodeDesa || kodeDesa.length < 10) continue;
       
       // Only process NTB villages (kode provinsi 52)
       if (!kodeDesa.startsWith("52")) continue;
       
-      // Only process Lombok (kode kabupaten 52.01-52.05, 52.71)
-      const kodeKab = kodeDesa.substring(0, 4);
-      const lombokKodes = ["5201", "5202", "5203", "5204", "5271"];
-      if (!lombokKodes.includes(kodeKab)) continue;
+      // Process ALL NTB regions including Lombok, Sumbawa, Bima, Dompu
+      // Lombok: 5201 (Lobar), 5202 (Loteng), 5203 (Lotim), 5204 (Sumbawa), 5205 (Dompu)
+      // 5206 (Bima), 5207 (Sumbawa Barat), 5208 (Lombok Utara), 5271 (Mataram), 5272 (Kota Bima)
+      // No filter needed - all NTB villages are valid
       
-      // Find village
-      let village = villageByKodeBps.get(kodeDesa) || villageById.get(kodeDesa);
+      // Find village - try multiple formats
+      let village: VillageData | unknown = 
+        villageById.get(rawKodeDesa) ||           // Try with dots: "52.71.06.1005"
+        villageByIdNoDots.get(kodeDesa) ||        // Try without dots: "5271061005"
+        villageByKodeBps.get(kodeDesa) ||         // Try kodeBps
+        villageByKodePum.get(rawKodeDesa) ||      // Try kodePum with dots
+        villageByKodePum.get(kodeDesa);           // Try kodePum without dots
       
-      // Try with different formats
+      // Try alternative formats
       if (!village) {
         const altKode1 = kodeDesa.padStart(13, "0");
         const altKode2 = kodeDesa.replace(/^0+/, "");
@@ -174,7 +198,7 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
       if (!village) {
         notFound++;
         if (notFound <= 10) {
-          errors.push(`Desa tidak ditemukan: ${kodeDesa}`);
+          errors.push(`Desa tidak ditemukan: ${rawKodeDesa}`);
         }
         continue;
       }
@@ -190,7 +214,7 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
       
       try {
         await prisma.village.update({
-          where: { id: village.id },
+          where: { id: (village as VillageData).id },
           data: {
             idmScore: skorIdm,
             idmStatus: statusIdm as any,
@@ -198,7 +222,7 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
         });
         updated++;
       } catch (error) {
-        errors.push(`Gagal update ${village.id}: ${error}`);
+        errors.push(`Gagal update ${(village as VillageData).id}: ${error}`);
       }
     }
     

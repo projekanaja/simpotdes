@@ -42,6 +42,7 @@ services:
     working_dir: /app
     volumes:
       - ./prisma:/app/prisma
+      - ./data:/app/data
       - ./package.json:/app/package.json
       - ./bun.lock:/app/bun.lock
       - ./prisma.config.ts:/app/prisma.config.ts
