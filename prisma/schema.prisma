@@ -137,6 +137,9 @@ model Village {
   idmScore        Float     @default(0)
   povertyRate     Float?    // Persentase kemiskinan
   
+  // Profile Image
+  profileImage    String?   // URL/path to village profile image
+  
   // Relations
   potentials      VillagePotential[]
   facilities      PublicFacility[]

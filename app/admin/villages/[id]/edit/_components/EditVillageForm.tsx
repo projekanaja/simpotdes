@@ -31,6 +31,7 @@ export function EditVillageForm({ initialData }: EditVillageFormProps) {
       idmStatus: data.idmStatus,
       idmScore: data.idmScore,
       povertyRate: data.povertyRate,
+      profileImage: data.profileImage,
     });
   };
 

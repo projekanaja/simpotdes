@@ -4,7 +4,7 @@ import pg from 'pg';
 import { PrismaClient } from '@prisma/client';
 
 const connectionString = process.env.DATABASE_URL || 
-  "postgresql://postgres:postgres@localhost:5432/simpotdes?schema=public";
+  "postgresql://postgres:postgres@localhost:5433/simpotdes?schema=public";
 
 const prismaClientSingleton = () => {
   const pool = new pg.Pool({ connectionString });

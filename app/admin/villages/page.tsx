@@ -4,11 +4,12 @@
  */
 
 import Link from 'next/link';
-import { Plus, Search, Filter, Download, Edit2, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Search, Filter, Edit2, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getVillagesPaginated } from '@/actions/village-actions';
 import type { IDMStatus } from '@/types/domain';
 import { PageSizeSelector } from './_components/PageSizeSelector';
 import { DeleteVillageButton } from './_components/DeleteVillageButton';
+import { ExportButton } from './_components/ExportButton';
 
 interface PageProps {
   searchParams: Promise<{
@@ -67,10 +68,7 @@ export default async function VillagesPage({ searchParams }: PageProps) {
           <p className="text-gray-500">Kelola informasi dan statistik desa</p>
         </div>
         <div className="flex gap-3">
-          <button className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
-            <Download className="h-4 w-4" />
-            Export
-          </button>
+          <ExportButton regency={regency} idmStatus={idmStatus} />
           <Link 
             href="/admin/villages/new"
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"

@@ -6,6 +6,7 @@
  */
 
 import { X, MapPin, Users, Ruler, Building, TrendingUp, Home, Hash, AlertCircle } from "lucide-react";
+import Image from "next/image";
 import type { VillageGeoJSONProperties } from "@/types";
 import { getIDMColor, getIDMLabel } from "@/lib/constants";
 import { formatNumber, formatArea, cn } from "@/lib/utils";
@@ -73,6 +74,22 @@ export function VillageDetailPanel() {
 
         {/* Content */}
         <div className="overflow-y-auto p-4" style={{ height: "calc(100% - 80px)" }}>
+          {/* Profile Image */}
+          {village.profileImage && (
+            <div className="mb-6 overflow-hidden rounded-lg">
+              <div className="relative aspect-video w-full bg-gray-100">
+                <Image
+                  src={village.profileImage}
+                  alt={`Foto ${village.name}`}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 500px"
+                  priority
+                />
+              </div>
+            </div>
+          )}
+
           {/* IDM Status Badge */}
           <div className="mb-6 flex flex-wrap items-center gap-3">
             <div

@@ -172,6 +172,7 @@ export interface CreateVillageInput {
   idmStatus?: IDMStatus;
   idmScore?: number;
   povertyRate?: number | null;
+  profileImage?: string | null;
 }
 
 export interface UpdateVillageInput extends Omit<CreateVillageInput, 'id'> {
@@ -231,6 +232,7 @@ export async function createVillage(input: CreateVillageInput): Promise<{
         idmStatus: input.idmStatus || 'BERKEMBANG',
         idmScore: input.idmScore || 0,
         povertyRate: input.povertyRate ?? null,
+        profileImage: input.profileImage ?? null,
       },
     });
 
@@ -315,6 +317,7 @@ export async function updateVillage(
         idmStatus: input.idmStatus || existing.idmStatus,
         idmScore: input.idmScore ?? existing.idmScore,
         povertyRate: input.povertyRate ?? existing.povertyRate,
+        profileImage: input.profileImage ?? existing.profileImage,
       },
     });
 

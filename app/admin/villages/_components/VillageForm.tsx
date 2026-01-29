@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Loader2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import type { IDMStatus, TipeAdministrasi } from '@prisma/client';
+import type { IDMStatus, TipeAdministrasi } from '@/types/domain';
 import { useToast } from '@/components/shared';
+import { ImageUpload } from './ImageUpload';
 
 export interface VillageFormData {
   id: string;
@@ -30,6 +31,7 @@ export interface VillageFormData {
   idmStatus: IDMStatus;
   idmScore: number;
   povertyRate?: number | null;
+  profileImage?: string | null;
 }
 
 interface VillageFormProps {
@@ -92,6 +94,7 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
     idmStatus: initialData?.idmStatus || 'BERKEMBANG',
     idmScore: initialData?.idmScore || 0,
     povertyRate: initialData?.povertyRate || null,
+    profileImage: initialData?.profileImage || null,
   });
 
   const handleChange = (
@@ -155,6 +158,20 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Image Upload - Only in Edit Mode */}
+      {mode === 'edit' && (
+        <div className="rounded-xl bg-white p-6 shadow-sm">
+          <h2 className="mb-4 text-lg font-semibold text-gray-800">Media</h2>
+          <ImageUpload
+            villageId={formData.id}
+            initialImage={formData.profileImage}
+            onImageChange={(imageUrl) => {
+              setFormData((prev) => ({ ...prev, profileImage: imageUrl }));
+            }}
+          />
+        </div>
+      )}
+
       {/* Basic Information */}
       <div className="rounded-xl bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold text-gray-800">Informasi Dasar</h2>

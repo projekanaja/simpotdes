@@ -182,6 +182,7 @@ export class VillageRepository implements IVillageRepository {
       kodeBpsKabupaten: string | null;
       centerLat: number | null;
       centerLng: number | null;
+      profileImage: string | null;
       geojson: string | null;
     }>>(
       `SELECT 
@@ -201,6 +202,7 @@ export class VillageRepository implements IVillageRepository {
         "kodeBpsKabupaten",
         "centerLat",
         "centerLng",
+        "profileImage",
         ST_AsGeoJSON(geometry) as geojson
       FROM "Village"
       ${whereClause}
@@ -227,6 +229,7 @@ export class VillageRepository implements IVillageRepository {
         kodeBpsKabupaten: row.kodeBpsKabupaten,
         centerLat: row.centerLat ?? undefined,
         centerLng: row.centerLng ?? undefined,
+        profileImage: row.profileImage ?? undefined,
       },
       geometry: row.geojson ? JSON.parse(row.geojson) : null,
     }));
@@ -308,6 +311,7 @@ export class VillageRepository implements IVillageRepository {
       tipeAdministrasi: string;
       centerLat: number | null;
       centerLng: number | null;
+      profileImage: string | null;
       geojson: string | null;
     }>>(
       `SELECT 
@@ -323,6 +327,7 @@ export class VillageRepository implements IVillageRepository {
         "tipeAdministrasi"::text,
         "centerLat",
         "centerLng",
+        "profileImage",
         ST_AsGeoJSON(geometry) as geojson
       FROM "Village"
       WHERE name ILIKE $1
@@ -351,6 +356,7 @@ export class VillageRepository implements IVillageRepository {
         tipeAdministrasi: row.tipeAdministrasi as "DESA" | "KELURAHAN",
         centerLat: row.centerLat ?? undefined,
         centerLng: row.centerLng ?? undefined,
+        profileImage: row.profileImage ?? undefined,
       },
       geometry: row.geojson ? JSON.parse(row.geojson) : null,
     }));

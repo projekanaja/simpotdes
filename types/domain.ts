@@ -202,6 +202,9 @@ export interface VillageGeoJSONProperties {
   kodeBpsKabupaten?: string | null;
   centerLat?: number;
   centerLng?: number;
+  
+  // Media
+  profileImage?: string | null;
 }
 
 export interface VillageFeature {

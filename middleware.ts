@@ -63,6 +63,10 @@ export function middleware(request: NextRequest) {
   const ip = getClientIp(request);
   const pathname = request.nextUrl.pathname;
   
+  // Rate limit disabled for development/admin dashboard
+  // Uncomment below to enable rate limiting in production
+  
+  /*
   // Rate limit for API routes and server actions
   // General rate limit: 100 requests per minute
   const generalLimit = 100;
@@ -91,6 +95,7 @@ export function middleware(request: NextRequest) {
       },
     });
   }
+  */
   
   // Security headers
   const response = NextResponse.next();
