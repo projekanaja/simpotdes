@@ -34,10 +34,8 @@ export default async function AdminDashboardPage() {
 
   // IDM counts
   const mandiriCount = idmDistribution.find(d => d.status === 'MANDIRI')?.count ?? 0;
-  const majuCount = idmDistribution.find(d => d.status === 'MAJU')?.count ?? 0;
-  const berkembangCount = idmDistribution.find(d => d.status === 'BERKEMBANG')?.count ?? 0;
-  const tertinggalCount = idmDistribution.find(d => d.status === 'TERTINGGAL')?.count ?? 0;
-  const sangatTertinggalCount = idmDistribution.find(d => d.status === 'SANGAT_TERTINGGAL')?.count ?? 0;
+  const miskinAbsolutCount = idmDistribution.find(d => d.status === 'MISKIN_ABSOLUT')?.count ?? 0;
+  const miskinExtremeCount = idmDistribution.find(d => d.status === 'MISKIN_EXTREME')?.count ?? 0;
 
   return (
     <div className="p-6">
@@ -71,10 +69,10 @@ export default async function AdminDashboardPage() {
           color="green"
         />
         <StatCard
-          title="Desa Tertinggal"
-          value={(tertinggalCount + sangatTertinggalCount).toString()}
+          title="Desa Miskin"
+          value={(miskinAbsolutCount + miskinExtremeCount).toString()}
           icon={<AlertTriangle className="h-6 w-6" />}
-          trend={{ value: (((tertinggalCount + sangatTertinggalCount) / totalVillages) * 100) || 0, label: 'dari total', isPercent: true, negative: true }}
+          trend={{ value: (((miskinAbsolutCount + miskinExtremeCount) / totalVillages) * 100) || 0, label: 'dari total', isPercent: true, negative: true }}
           color="red"
         />
       </div>
@@ -83,14 +81,12 @@ export default async function AdminDashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* IDM Distribution */}
         <div className="rounded-xl bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="mb-4 text-lg font-semibold text-gray-800">Distribusi Status IDM</h2>
+          <h2 className="mb-4 text-lg font-semibold text-gray-800">Distribusi Status Desa</h2>
           
           <div className="space-y-4">
-            <IdmBar label="Mandiri" count={mandiriCount} total={totalVillages} color="bg-emerald-500" />
-            <IdmBar label="Maju" count={majuCount} total={totalVillages} color="bg-green-400" />
-            <IdmBar label="Berkembang" count={berkembangCount} total={totalVillages} color="bg-yellow-400" />
-            <IdmBar label="Tertinggal" count={tertinggalCount} total={totalVillages} color="bg-orange-500" />
-            <IdmBar label="Sangat Tertinggal" count={sangatTertinggalCount} total={totalVillages} color="bg-red-500" />
+            <IdmBar label="Mandiri" count={mandiriCount} total={totalVillages} color="bg-green-500" />
+            <IdmBar label="Miskin Absolut" count={miskinAbsolutCount} total={totalVillages} color="bg-yellow-500" />
+            <IdmBar label="Miskin Extreme" count={miskinExtremeCount} total={totalVillages} color="bg-orange-500" />
           </div>
         </div>
 
@@ -140,15 +136,14 @@ export default async function AdminDashboardPage() {
                 <th className="pb-3 font-medium text-right">Populasi</th>
                 <th className="pb-3 font-medium text-right">Skor IDM</th>
                 <th className="pb-3 font-medium text-center">Mandiri</th>
-                <th className="pb-3 font-medium text-center">Maju</th>
-                <th className="pb-3 font-medium text-center">Berkembang</th>
-                <th className="pb-3 font-medium text-center">Tertinggal</th>
+                <th className="pb-3 font-medium text-center">Miskin Absolut</th>
+                <th className="pb-3 font-medium text-center">Miskin Extreme</th>
               </tr>
             </thead>
             <tbody>
               {regencyStats.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-gray-400">
+                  <td colSpan={7} className="py-8 text-center text-gray-400">
                     Belum ada data. Silakan import data desa terlebih dahulu.
                   </td>
                 </tr>
@@ -165,18 +160,13 @@ export default async function AdminDashboardPage() {
                       </span>
                     </td>
                     <td className="py-3 text-center">
-                      <span className="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">
-                        {stat.statusCounts.maju}
-                      </span>
-                    </td>
-                    <td className="py-3 text-center">
                       <span className="rounded-full bg-yellow-100 px-2 py-1 text-xs text-yellow-700">
-                        {stat.statusCounts.berkembang}
+                        {stat.statusCounts.miskinAbsolut}
                       </span>
                     </td>
                     <td className="py-3 text-center">
-                      <span className="rounded-full bg-red-100 px-2 py-1 text-xs text-red-700">
-                        {stat.statusCounts.tertinggal + stat.statusCounts.sangatTertinggal}
+                      <span className="rounded-full bg-red-100 px-2 py-1 text-xs text-orange-700">
+                        {stat.statusCounts.miskinExtreme}
                       </span>
                     </td>
                   </tr>

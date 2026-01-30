@@ -477,7 +477,7 @@ export async function importBIGGeoJSON(
               $10, $11, $12, $13,
               $14, $15, $16, $17, $18,
               $19, $20, $21, $22, $23,
-              'BERKEMBANG', $24, $25,
+              'MANDIRI', $24, $25,
               ST_SetSRID(ST_GeomFromGeoJSON($26), 4326),
               NOW()
             )

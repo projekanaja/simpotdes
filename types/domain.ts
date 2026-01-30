@@ -8,13 +8,14 @@
 // ============================================
 
 /**
- * Status Indeks Desa Membangun (IDM) dari Kemendesa
+ * Status Kemiskinan Desa
+ * - MISKIN_EXTREME: Desa dengan kemiskinan extreme (Orange)
+ * - MISKIN_ABSOLUT: Desa dengan kemiskinan absolut (Kuning)
+ * - MANDIRI: Desa mandiri/sejahtera (Hijau)
  */
 export type IDMStatus =
-  | "SANGAT_TERTINGGAL"
-  | "TERTINGGAL"
-  | "BERKEMBANG"
-  | "MAJU"
+  | "MISKIN_EXTREME"
+  | "MISKIN_ABSOLUT"
   | "MANDIRI";
 
 /**

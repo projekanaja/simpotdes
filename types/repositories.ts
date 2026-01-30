@@ -108,10 +108,8 @@ export interface RegencyStats {
   avgIdmScore: number;
   statusCounts: {
     mandiri: number;
-    maju: number;
-    berkembang: number;
-    tertinggal: number;
-    sangatTertinggal: number;
+    miskinAbsolut: number;
+    miskinExtreme: number;
   };
 }
 

@@ -229,7 +229,7 @@ export async function createVillage(input: CreateVillageInput): Promise<{
         population: input.population || 0,
         area: input.area || 0,
         luasHektar: input.luasHektar ?? null,
-        idmStatus: input.idmStatus || 'BERKEMBANG',
+        idmStatus: input.idmStatus || 'MANDIRI',
         idmScore: input.idmScore || 0,
         povertyRate: input.povertyRate ?? null,
         profileImage: input.profileImage ?? null,

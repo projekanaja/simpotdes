@@ -25,17 +25,22 @@ const prisma = new PrismaClient();
 // IDM Status mapping
 const IDM_STATUS_MAP: Record<string, string> = {
   "MANDIRI": "MANDIRI",
-  "MAJU": "MAJU", 
-  "BERKEMBANG": "BERKEMBANG",
-  "TERTINGGAL": "TERTINGGAL",
-  "SANGAT TERTINGGAL": "SANGAT_TERTINGGAL",
-  "SANGAT_TERTINGGAL": "SANGAT_TERTINGGAL",
-  // Alternative names
+  "MISKIN ABSOLUT": "MISKIN_ABSOLUT",
+  "MISKIN_ABSOLUT": "MISKIN_ABSOLUT", 
+  "MISKIN EXTREME": "MISKIN_EXTREME",
+  "MISKIN_EXTREME": "MISKIN_EXTREME",
+  // Legacy mappings (convert old status to new)
+  "MAJU": "MANDIRI", 
+  "BERKEMBANG": "MISKIN_ABSOLUT",
+  "TERTINGGAL": "MISKIN_ABSOLUT",
+  "SANGAT TERTINGGAL": "MISKIN_EXTREME",
+  "SANGAT_TERTINGGAL": "MISKIN_EXTREME",
+  // Numeric codes
   "5": "MANDIRI",
-  "4": "MAJU",
-  "3": "BERKEMBANG",
-  "2": "TERTINGGAL",
-  "1": "SANGAT_TERTINGGAL",
+  "4": "MANDIRI",
+  "3": "MISKIN_ABSOLUT",
+  "2": "MISKIN_ABSOLUT",
+  "1": "MISKIN_EXTREME",
 };
 
 interface IDMRecord {
@@ -156,7 +161,7 @@ function parseIDMRecords(rows: string[][], columnIndices: Record<string, number>
     const skorIdm = parseFloat(skorStr.replace(",", ".")) || 0;
     
     const statusRaw = columnIndices.statusIdm >= 0 ? row[columnIndices.statusIdm].toUpperCase().trim() : "";
-    const statusIdm = IDM_STATUS_MAP[statusRaw] || "BERKEMBANG";
+    const statusIdm = IDM_STATUS_MAP[statusRaw] || "MANDIRI";
     
     records.push({
       kodeDesa,

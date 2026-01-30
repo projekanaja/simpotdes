@@ -125,8 +125,8 @@ export function nominatimToVillageFeature(
       name: result.name,
       districtName: additionalProps?.districtName ?? "",
       subDistrictName: additionalProps?.subDistrictName ?? "",
-      idmStatus: additionalProps?.idmStatus ?? "BERKEMBANG",
-      idmScore: additionalProps?.idmScore ?? 0.5,
+      idmStatus: additionalProps?.idmStatus ?? "MANDIRI",
+      idmScore: additionalProps?.idmScore ?? 0.8,
       population: additionalProps?.population ?? 0,
       area: additionalProps?.area ?? 0,
       ...additionalProps,
@@ -215,8 +215,8 @@ export async function searchLocationBoundary(
  * 
  * // Convert to VillageFeature
  * const feature = nominatimToVillageFeature(result, {
- *   idmStatus: "BERKEMBANG",
- *   idmScore: 0.65,
+ *   idmStatus: "MANDIRI",
+ *   idmScore: 0.85,
  *   population: 5000,
  * });
  */

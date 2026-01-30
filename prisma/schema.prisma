@@ -74,12 +74,13 @@ model VerificationToken {
 // ==========================================
 
 // IDM Status Enum
+// - MISKIN_EXTREME: Desa dengan kemiskinan extreme (Orange)
+// - MISKIN_ABSOLUT: Desa dengan kemiskinan absolut (Kuning)  
+// - MANDIRI: Desa mandiri/sejahtera (Hijau)
 enum IDMStatus {
+  MISKIN_EXTREME
+  MISKIN_ABSOLUT
   MANDIRI
-  MAJU
-  BERKEMBANG
-  TERTINGGAL
-  SANGAT_TERTINGGAL
 }
 
 // Tipe Administrasi Desa/Kelurahan
@@ -133,7 +134,7 @@ model Village {
   shapeArea       Float?   // Shape_Area - Luas (dalam derajat²)
   
   // IDM Data
-  idmStatus       IDMStatus @default(BERKEMBANG)
+  idmStatus       IDMStatus @default(MANDIRI)
   idmScore        Float     @default(0)
   povertyRate     Float?    // Persentase kemiskinan
   

@@ -10,17 +10,22 @@ import { any } from 'zod';
 // IDM Status mapping
 const IDM_STATUS_MAP: Record<string, string> = {
   "MANDIRI": "MANDIRI",
-  "MAJU": "MAJU", 
-  "BERKEMBANG": "BERKEMBANG",
-  "TERTINGGAL": "TERTINGGAL",
-  "SANGAT TERTINGGAL": "SANGAT_TERTINGGAL",
-  "SANGAT_TERTINGGAL": "SANGAT_TERTINGGAL",
+  "MISKIN ABSOLUT": "MISKIN_ABSOLUT",
+  "MISKIN_ABSOLUT": "MISKIN_ABSOLUT", 
+  "MISKIN EXTREME": "MISKIN_EXTREME",
+  "MISKIN_EXTREME": "MISKIN_EXTREME",
+  // Legacy mappings (convert old status to new)
+  "MAJU": "MANDIRI", 
+  "BERKEMBANG": "MISKIN_ABSOLUT",
+  "TERTINGGAL": "MISKIN_ABSOLUT",
+  "SANGAT TERTINGGAL": "MISKIN_EXTREME",
+  "SANGAT_TERTINGGAL": "MISKIN_EXTREME",
   // Numeric codes
   "5": "MANDIRI",
-  "4": "MAJU",
-  "3": "BERKEMBANG",
-  "2": "TERTINGGAL",
-  "1": "SANGAT_TERTINGGAL",
+  "4": "MANDIRI",
+  "3": "MISKIN_ABSOLUT",
+  "2": "MISKIN_ABSOLUT",
+  "1": "MISKIN_EXTREME",
 };
 
 interface IDMImportResult {
@@ -245,9 +250,7 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
  * Determine IDM status from score
  */
 function determineStatusFromScore(score: number): string {
-  if (score >= 0.8155) return "MANDIRI";
-  if (score >= 0.7072) return "MAJU";
-  if (score >= 0.5989) return "BERKEMBANG";
-  if (score >= 0.4907) return "TERTINGGAL";
-  return "SANGAT_TERTINGGAL";
+  if (score >= 0.80) return "MANDIRI";
+  if (score >= 0.50) return "MISKIN_ABSOLUT";
+  return "MISKIN_EXTREME";
 }

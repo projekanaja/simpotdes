@@ -72,38 +72,28 @@ export const DISTRICT_NAMES: Record<LombokDistrict, string> = {
 
 /**
  * Color scale for IDM Status (Choropleth Map)
- * Based on Kemendesa IDM classification
+ * - MISKIN_EXTREME: Orange (kemiskinan extreme)
+ * - MISKIN_ABSOLUT: Kuning (kemiskinan absolut)
+ * - MANDIRI: Hijau (mandiri/sejahtera)
  */
 export const IDM_COLOR_SCALE: ColorScale[] = [
   {
-    status: "MANDIRI",
-    color: "#15803d", // Green-700
-    label: "Mandiri",
-    description: "IDM > 0.8155",
-  },
-  {
-    status: "MAJU",
-    color: "#22c55e", // Green-500
-    label: "Maju",
-    description: "0.7072 < IDM ≤ 0.8155",
-  },
-  {
-    status: "BERKEMBANG",
-    color: "#eab308", // Yellow-500
-    label: "Berkembang",
-    description: "0.5989 < IDM ≤ 0.7072",
-  },
-  {
-    status: "TERTINGGAL",
+    status: "MISKIN_EXTREME",
     color: "#f97316", // Orange-500
-    label: "Tertinggal",
-    description: "0.4907 < IDM ≤ 0.5989",
+    label: "Miskin Extreme",
+    description: "Desa dengan kemiskinan extreme",
   },
   {
-    status: "SANGAT_TERTINGGAL",
-    color: "#dc2626", // Red-600
-    label: "Sangat Tertinggal",
-    description: "IDM ≤ 0.4907",
+    status: "MISKIN_ABSOLUT",
+    color: "#eab308", // Yellow-500
+    label: "Miskin Absolut",
+    description: "Desa dengan kemiskinan absolut",
+  },
+  {
+    status: "MANDIRI",
+    color: "#22c55e", // Green-500
+    label: "Mandiri",
+    description: "Desa mandiri/sejahtera",
   },
 ];
 
@@ -119,11 +109,9 @@ export function getIDMColor(status: IDMStatus): string {
  * Get IDM status from score value
  */
 export function getIDMStatusFromScore(score: number): IDMStatus {
-  if (score > 0.8155) return "MANDIRI";
-  if (score > 0.7072) return "MAJU";
-  if (score > 0.5989) return "BERKEMBANG";
-  if (score > 0.4907) return "TERTINGGAL";
-  return "SANGAT_TERTINGGAL";
+  if (score >= 0.80) return "MANDIRI";
+  if (score >= 0.50) return "MISKIN_ABSOLUT";
+  return "MISKIN_EXTREME";
 }
 
 /**
