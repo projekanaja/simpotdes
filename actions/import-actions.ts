@@ -5,25 +5,13 @@
 'use server';
 
 import prisma from '@/lib/db';
-import { any } from 'zod';
 
 // IDM Status mapping
 const IDM_STATUS_MAP: Record<string, string> = {
   "MANDIRI": "MANDIRI",
   "MISKIN ABSOLUT": "MISKIN_ABSOLUT",
-  "MISKIN_ABSOLUT": "MISKIN_ABSOLUT", 
   "MISKIN EXTREME": "MISKIN_EXTREME",
-  "MISKIN_EXTREME": "MISKIN_EXTREME",
-  // Legacy mappings (convert old status to new)
-  "MAJU": "MANDIRI", 
-  "BERKEMBANG": "MISKIN_ABSOLUT",
-  "TERTINGGAL": "MISKIN_ABSOLUT",
-  "SANGAT TERTINGGAL": "MISKIN_EXTREME",
-  "SANGAT_TERTINGGAL": "MISKIN_EXTREME",
-  // Numeric codes
-  "5": "MANDIRI",
-  "4": "MANDIRI",
-  "3": "MISKIN_ABSOLUT",
+  "3": "MANDIRI",
   "2": "MISKIN_ABSOLUT",
   "1": "MISKIN_EXTREME",
 };

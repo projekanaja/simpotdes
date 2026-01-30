@@ -5,7 +5,7 @@ Dokumen ini menguraikan konsep dasar pengembangan aplikasi berbasis web untuk pe
 
 ## 2. Latar Belakang Masalah
 Wilayah Lombok memiliki keragaman potensi yang luar biasa, mulai dari pariwisata (misal: Mandalika, Sembalun, Tiga Gili) hingga pertanian dan kerajinan. Namun, seringkali data potensi desa tersaji dalam bentuk tabel atau laporan teks yang terpisah-pisah antar kabupaten. Hal ini menyulitkan dalam:
-- Mengidentifikasi kesenjangan antar wilayah (misal: disparitas antara desa wisata maju dengan desa tertinggal).
+- Mengidentifikasi kesenjangan antar wilayah (misal: disparitas antara desa wisata miskin dengan desa tertinggal).
 - Melakukan perencanaan bantuan atau program pembangunan yang tepat sasaran di tingkat desa se-Pulau Lombok.
 - Mempromosikan potensi lokal secara terpadu kepada investor atau masyarakat luas.
 

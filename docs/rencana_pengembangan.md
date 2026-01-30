@@ -60,7 +60,7 @@ Untuk memastikan sistem tidak kosong saat peluncuran awal, sistem akan diisi den
 
 ### A. Data Indeks Desa Membangun (IDM) - Kemendesa
 - **Link Akses:** [https://idm.kemendesa.go.id/status](https://idm.kemendesa.go.id/status)
-- **Kegunaan:** Menentukan status pewarnaan peta dasar (Mandiri, Maju, Berkembang, Tertinggal, Sangat Tertinggal).
+- **Kegunaan:** Menentukan status pewarnaan peta dasar (Mandiri, Miskin, Berkembang, Tertinggal, Sangat Tertinggal).
 - **Metode Sinkronisasi:** Import data tahunan (.xslx/.csv) dari publikasi data IDM Kemendesa untuk seluruh desa di Kab. Lombok Utara, Timur, Barat, Tengah, dan Kota Mataram.
 - **Data yang diambil:** Status desa, nilai indeks ketahanan sosial, ekonomi, dan ekologi.
 

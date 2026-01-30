@@ -231,7 +231,7 @@ async function importGeoJSON(filePath: string) {
             ${props.LUASWH},
             ${props.Shape_Length},
             ${props.Shape_Area},
-            '${IDMStatus.BERKEMBANG}',
+            '${IDMStatus.MANDIRI}',
             ${centroid.lat},
             ${centroid.lng},
             ST_GeomFromText('${wkt}', 4326),

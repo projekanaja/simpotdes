@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
@@ -11,44 +8,34 @@ datasource db {
   extensions = [postgis]
 }
 
-// User role enum
-enum Role {
-  ADMIN
-  RESEARCHER
-  USER
-}
-
-// User model for Authentication (NextAuth compatible)
 model User {
   id            String    @id @default(cuid())
   name          String?
   email         String?   @unique
   emailVerified DateTime?
   image         String?
-  password      String?   // Hashed password
+  password      String?
   role          Role      @default(USER)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-
   accounts      Account[]
   sessions      Session[]
 }
 
 model Account {
-  id                 String  @id @default(cuid())
-  userId             String
-  type               String
-  provider           String
-  providerAccountId  String
-  refresh_token      String? @db.Text
-  access_token       String? @db.Text
-  expires_at         Int?
-  token_type         String?
-  scope              String?
-  id_token           String? @db.Text
-  session_state      String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -69,86 +56,44 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ==========================================
-// GEOSPATIAL & IDM DOMAIN
-// ==========================================
-
-// IDM Status Enum
-// - MISKIN_EXTREME: Desa dengan kemiskinan extreme (Orange)
-// - MISKIN_ABSOLUT: Desa dengan kemiskinan absolut (Kuning)  
-// - MANDIRI: Desa mandiri/sejahtera (Hijau)
-enum IDMStatus {
-  MISKIN_EXTREME
-  MISKIN_ABSOLUT
-  MANDIRI
-}
-
-// Tipe Administrasi Desa/Kelurahan
-enum TipeAdministrasi {
-  DESA
-  KELURAHAN
-}
-
-// Main Village Entity
 model Village {
-  id              String   @id // Kode PUM Desa (KDEPUM) atau Kode BPS Desa (KDEBPS)
-  name            String
-  districtName    String   // Kecamatan (WADMKC)
-  regencyName     String   // Kabupaten (WADMKK)
-  provinceName    String   @default("Nusa Tenggara Barat") // WADMPR
-  
-  // Kode BPS & PUM (dari BIG)
-  kodeBpsDesa       String?   // KDEBPS - Kode BPS Desa
-  kodePumDesa       String?   // KDEPUM - Kode PUM Desa
-  kodeBpsKecamatan  String?   // KDCBPS - Kode BPS Kecamatan
-  kodePumKecamatan  String?   // KDCPUM - Kode PUM Kecamatan
-  kodeBpsKabupaten  String?   // KDBBPS - Kode BPS Kabupaten
-  kodeKabupaten     String?   // KDPKAB - Kode Kabupaten (52.71, etc)
-  kodeBpsProvinsi   String?   // KDPBPS - Kode BPS Provinsi
-  kodePumProvinsi   String?   // KDPPUM - Kode PUM Provinsi
-  
-  // Metadata BIG
-  fcode             String?   // FCODE - Feature Code (BA03070040)
-  remark            String?   // REMARK - Catatan
-  metadata          String?   // METADATA - Referensi metadata
-  srsId             String?   // SRS_ID - Sistem Referensi Spasial
-  uupp              String?   // UUPP - Referensi peraturan/undang-undang
-  
-  // Tipe Administrasi
-  tipeAdministrasi  TipeAdministrasi @default(DESA) // TIPADM: 1=Desa, 2=Kelurahan
-  
-  // Geospatial Data (PostGIS)
-  // Store as polygon/multipolygon geometry
-  // SRID 4326 is standard GPS lat/lng
-  geometry        Unsupported("geometry(MultiPolygon, 4326)")? 
-  
-  // Centroid for markers/flying
-  centerLat       Float?
-  centerLng       Float?
+  id               String                   @id
+  name             String
+  districtName     String
+  regencyName      String
+  provinceName     String                   @default("Nusa Tenggara Barat")
+  geometry         Unsupported("geometry")?
+  centerLat        Float?
+  centerLng        Float?
+  population       Int                      @default(0)
+  area             Float                    @default(0)
+  idmStatus        IDMStatus                @default(MANDIRI)
+  idmScore         Float                    @default(0)
+  povertyRate      Float?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  fcode            String?
+  kodeBpsDesa      String?
+  kodeBpsKabupaten String?
+  kodeBpsKecamatan String?
+  kodeBpsProvinsi  String?
+  kodeKabupaten    String?
+  kodePumDesa      String?
+  kodePumKecamatan String?
+  kodePumProvinsi  String?
+  luasHektar       Float?
+  metadata         String?
+  remark           String?
+  shapeArea        Float?
+  shapeLength      Float?
+  srsId            String?
+  tipeAdministrasi TipeAdministrasi         @default(DESA)
+  uupp             String?
+  profileImage     String?
+  facilities       PublicFacility[]
+  potentials       VillagePotential[]
 
-  // Statistics & Area
-  population      Int      @default(0)
-  area            Float    @default(0) // in km² (converted from LUASWH hektar)
-  luasHektar      Float?   // LUASWH - Luas dalam Hektar (original)
-  shapeLength     Float?   // Shape_Length - Keliling (dalam derajat)
-  shapeArea       Float?   // Shape_Area - Luas (dalam derajat²)
-  
-  // IDM Data
-  idmStatus       IDMStatus @default(MANDIRI)
-  idmScore        Float     @default(0)
-  povertyRate     Float?    // Persentase kemiskinan
-  
-  // Profile Image
-  profileImage    String?   // URL/path to village profile image
-  
-  // Relations
-  potentials      VillagePotential[]
-  facilities      PublicFacility[]
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  @@index([geometry], name: "village_geometry_idx", type: Gist)
+  @@index([geometry], map: "village_geometry_idx", type: Gist)
   @@index([idmStatus])
   @@index([regencyName])
   @@index([districtName])
@@ -156,67 +101,83 @@ model Village {
   @@index([kodePumDesa])
 }
 
-// Village Potentials (Commodities, Tourism, etc.)
 model VillagePotential {
   id          String   @id @default(cuid())
   villageId   String
+  category    String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
   village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
-  
-  category    String   // e.g., "Pertanian", "Pariwisata"
-  name        String   // e.g., "Jagung", "Pantai Kuta"
-  description String?  @db.Text
-  
+
+  @@index([category])
+}
+
+model PublicFacility {
+  id        String   @id @default(cuid())
+  villageId String
+  type      String
+  name      String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+  village   Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+}
+
+model GeoJSONUpload {
+  id             String              @id @default(cuid())
+  name           String
+  fileName       String
+  featureCount   Int
+  matchedCount   Int                 @default(0)
+  unmatchedCount Int                 @default(0)
+  fileSize       Int
+  status         GeoJSONUploadStatus @default(PROCESSING)
+  errorMessage   String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  category    String   @default("general")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([category])
 }
 
-// Public Facilities (from OSM mostly)
-model PublicFacility {
-  id          String   @id @default(cuid())
-  villageId   String
-  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
-  
-  type        String   // SCHOOL, MOSQUE, HOSPITAL
-  name        String
-  lat         Float
-  lng         Float
-  
-  createdAt   DateTime @default(now())
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
 }
 
-// GeoJSON Upload metadata
-model GeoJSONUpload {
-  id            String   @id @default(cuid())
-  name          String   // User-provided name or filename
-  fileName      String   // Original filename
-  featureCount  Int      // Number of features in the GeoJSON
-  matchedCount  Int      @default(0) // Villages matched
-  unmatchedCount Int     @default(0) // Features not matched
-  fileSize      Int      // Size in bytes
-  
-  status        GeoJSONUploadStatus @default(PROCESSING)
-  errorMessage  String?
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+enum Role {
+  ADMIN
+  RESEARCHER
+  USER
+}
+
+enum IDMStatus {
+  MISKIN_EXTREME
+  MISKIN_ABSOLUT
+  MANDIRI
+}
+
+enum TipeAdministrasi {
+  DESA
+  KELURAHAN
 }
 
 enum GeoJSONUploadStatus {
   PROCESSING
   COMPLETED
   FAILED
-}
-
-// System Settings (Key-Value Store)
-model SystemSetting {
-  key         String   @id
-  value       String   @db.Text
-  description String?
-  category    String   @default("general") // general, map, security, notification
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([category])
 }

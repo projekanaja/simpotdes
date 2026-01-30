@@ -42,10 +42,8 @@ interface VillageFormProps {
 
 const IDM_STATUS_OPTIONS: { value: IDMStatus; label: string }[] = [
   { value: 'MANDIRI', label: 'Mandiri' },
-  { value: 'MAJU', label: 'Maju' },
-  { value: 'BERKEMBANG', label: 'Berkembang' },
-  { value: 'TERTINGGAL', label: 'Tertinggal' },
-  { value: 'SANGAT_TERTINGGAL', label: 'Sangat Tertinggal' },
+  { value: 'MISKIN_EXTREME', label: 'Miskin Extreme' },
+  { value: 'MISKIN_ABSOLUT', label: 'Miskin Absolut' },
 ];
 
 const TIPE_ADMINISTRASI_OPTIONS: { value: TipeAdministrasi; label: string }[] = [
@@ -91,7 +89,7 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
     population: initialData?.population || 0,
     area: initialData?.area || 0,
     luasHektar: initialData?.luasHektar || null,
-    idmStatus: initialData?.idmStatus || 'BERKEMBANG',
+    idmStatus: initialData?.idmStatus || 'MANDIRI',
     idmScore: initialData?.idmScore || 0,
     povertyRate: initialData?.povertyRate || null,
     profileImage: initialData?.profileImage || null,

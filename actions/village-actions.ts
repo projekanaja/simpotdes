@@ -405,6 +405,7 @@ export async function getVillageFullDetails(id: string): Promise<{
     idmStatus: IDMStatus;
     idmScore: number;
     povertyRate: number | null;
+    profileImage: string | null;
     createdAt: Date;
     updatedAt: Date;
   };
@@ -447,6 +448,7 @@ export async function getVillageFullDetails(id: string): Promise<{
         idmStatus: village.idmStatus,
         idmScore: village.idmScore,
         povertyRate: village.povertyRate,
+        profileImage: village.profileImage,
         createdAt: village.createdAt,
         updatedAt: village.updatedAt,
       },

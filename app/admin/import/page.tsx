@@ -139,7 +139,7 @@ export default function ImportPage() {
     switch (selectedType) {
       case 'idm':
         headers = ['KODE_DESA', 'SKOR_IDM', 'STATUS_IDM'];
-        exampleRow = ['5201012001', '0.7523', 'MAJU'];
+        exampleRow = ['5201012001', '0.7523', 'MANDIRI'];
         fileName = 'template_data_idm.csv';
         break;
       case 'population':

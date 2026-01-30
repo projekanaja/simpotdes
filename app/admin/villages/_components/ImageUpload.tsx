@@ -4,7 +4,7 @@
  * Image Upload Component - For village profile image
  */
 
-import { useState, useRef, ChangeEvent } from 'react';
+import { useState, useRef, useEffect, ChangeEvent } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 
@@ -19,6 +19,12 @@ export function ImageUpload({ villageId, initialImage, onImageChange }: ImageUpl
   const [isUploading, setIsUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(initialImage || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Update preview when initialImage changes
+  useEffect(() => {
+    setImage(initialImage || null);
+    setPreview(initialImage || null);
+  }, [initialImage]);
 
   const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -106,27 +112,40 @@ export function ImageUpload({ villageId, initialImage, onImageChange }: ImageUpl
       </label>
       
       {preview ? (
-        <div className="relative aspect-4/3 w-full max-w-md overflow-hidden rounded-lg bg-gray-100">
-          <Image
-            src={preview}
-            alt="Village profile"
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, 400px"
-          />
+        <div className="space-y-3">
+          <div className="relative aspect-4/3 w-full max-w-md overflow-hidden rounded-lg bg-gray-100">
+            <Image
+              src={preview}
+              alt="Village profile"
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 400px"
+            />
+            {isUploading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                <Loader2 className="h-8 w-8 animate-spin text-white" />
+              </div>
+            )}
+          </div>
+          
           {!isUploading && (
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="absolute right-2 top-2 rounded-full bg-red-500 p-1.5 text-white shadow-lg transition hover:bg-red-600"
-              title="Hapus foto"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          {isUploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-              <Loader2 className="h-8 w-8 animate-spin text-white" />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-100"
+              >
+                <Upload className="h-4 w-4" />
+                Ganti Gambar
+              </button>
+              <button
+                type="button"
+                onClick={handleRemove}
+                className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100"
+              >
+                <X className="h-4 w-4" />
+                Hapus Foto
+              </button>
             </div>
           )}
         </div>
