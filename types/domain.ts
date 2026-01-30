@@ -206,6 +206,20 @@ export interface VillageGeoJSONProperties {
   
   // Media
   profileImage?: string | null;
+  
+  // Custom Fields (dynamic)
+  customFields?: VillageCustomFieldData[];
+}
+
+/**
+ * Custom field data untuk village
+ */
+export interface VillageCustomFieldData {
+  fieldKey: string;
+  fieldLabel: string;
+  fieldType: string;
+  fieldValue: string;
+  category: string;
 }
 
 export interface VillageFeature {

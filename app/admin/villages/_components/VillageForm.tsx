@@ -36,7 +36,8 @@ export interface VillageFormData {
 
 interface VillageFormProps {
   initialData?: Partial<VillageFormData>;
-  onSubmit: (data: VillageFormData) => Promise<{ success: boolean; error?: string }>;
+  onSubmit?: (data: VillageFormData) => Promise<{ success: boolean; error?: string }>;
+  onChange?: (data: VillageFormData) => void;
   mode: 'create' | 'edit';
 }
 
@@ -64,7 +65,7 @@ const REGENCY_OPTIONS = [
   'Kota Bima',
 ];
 
-export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
+export function VillageForm({ initialData, onSubmit, onChange, mode }: VillageFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,26 +106,42 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
         // Non-nullable fields (dengan @default di database) = 0
         // Nullable fields (optional) = null
         const nonNullableFields = ['population', 'area', 'idmScore'];
-        setFormData((prev) => ({
-          ...prev,
-          [name]: nonNullableFields.includes(name) ? 0 : null,
-        }));
+        setFormData((prev) => {
+          const newData = {
+            ...prev,
+            [name]: nonNullableFields.includes(name) ? 0 : null,
+          };
+          onChange?.(newData);
+          return newData;
+        });
       } else {
-        setFormData((prev) => ({
-          ...prev,
-          [name]: parseFloat(value),
-        }));
+        setFormData((prev) => {
+          const newData = {
+            ...prev,
+            [name]: parseFloat(value),
+          };
+          onChange?.(newData);
+          return newData;
+        });
       }
     } else {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: value,
-      }));
+      setFormData((prev) => {
+        const newData = {
+          ...prev,
+          [name]: value,
+        };
+        onChange?.(newData);
+        return newData;
+      });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // In edit mode with onChange, submission is handled by parent
+    if (!onSubmit) return;
+    
     setIsSubmitting(true);
 
     try {
@@ -164,7 +181,11 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
             villageId={formData.id}
             initialImage={formData.profileImage}
             onImageChange={(imageUrl) => {
-              setFormData((prev) => ({ ...prev, profileImage: imageUrl }));
+              setFormData((prev) => {
+                const newData = { ...prev, profileImage: imageUrl };
+                onChange?.(newData);
+                return newData;
+              });
             }}
           />
         </div>
@@ -566,26 +587,28 @@ export function VillageForm({ initialData, onSubmit, mode }: VillageFormProps) {
         </div>
       </div>
 
-      {/* Form Actions */}
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Menyimpan...
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" />
-              {mode === 'create' ? 'Tambah Desa' : 'Simpan Perubahan'}
-            </>
-          )}
-        </button>
-      </div>
+      {/* Form Actions - Only show for create mode */}
+      {mode === 'create' && (
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Tambah Desa
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

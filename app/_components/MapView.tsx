@@ -64,9 +64,27 @@ export function MapView({ villageFeatures = [] }: MapViewProps) {
     };
   }, [villageFeatures]);
 
+  // Fetch custom fields when village is selected
   const handleFeatureClick = useCallback(
-    (properties: VillageGeoJSONProperties) => {
+    async (properties: VillageGeoJSONProperties) => {
+      // First, select village to show panel immediately
       selectVillage(properties);
+      
+      // Then fetch custom fields asynchronously
+      try {
+        const { getVillageCustomFields } = await import('@/actions/custom-fields-actions');
+        const result = await getVillageCustomFields(properties.id);
+        
+        if (result.success && result.data) {
+          // Update selected village with custom fields
+          selectVillage({
+            ...properties,
+            customFields: result.data,
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching custom fields:', error);
+      }
     },
     [selectVillage]
   );
@@ -80,7 +98,7 @@ export function MapView({ villageFeatures = [] }: MapViewProps) {
 
   // Handle search result selection
   const handleSearchSelect = useCallback(
-    (result: { 
+    async (result: { 
         name: string; 
         lat: number; 
         lon: number; 
@@ -95,6 +113,21 @@ export function MapView({ villageFeatures = [] }: MapViewProps) {
         selectVillage(result.villageData);
         // Don't show separate searched boundary since village is selected
         setSearchedBoundary(null);
+        
+        // Fetch custom fields asynchronously
+        try {
+          const { getVillageCustomFields } = await import('@/actions/custom-fields-actions');
+          const customFieldsResult = await getVillageCustomFields(result.villageData.id);
+          
+          if (customFieldsResult.success && customFieldsResult.data) {
+            selectVillage({
+              ...result.villageData,
+              customFields: customFieldsResult.data,
+            });
+          }
+        } catch (error) {
+          console.error('Error fetching custom fields:', error);
+        }
       } else if (result.geometry) {
         // Fallback: show boundary without village data
         setSearchedBoundary({

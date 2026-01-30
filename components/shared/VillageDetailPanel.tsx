@@ -7,7 +7,7 @@
 
 import { X, MapPin, Users, Ruler, Building, TrendingUp, Home, Hash, AlertCircle } from "lucide-react";
 import Image from "next/image";
-import type { VillageGeoJSONProperties } from "@/types";
+import type { VillageCustomFieldData, VillageGeoJSONProperties } from "@/types";
 import { getIDMColor, getIDMLabel } from "@/lib/constants";
 import { formatNumber, formatArea, cn } from "@/lib/utils";
 import { useMapStore } from "@/stores/map-store";
@@ -215,11 +215,13 @@ export function VillageDetailPanel() {
             </div>
           )}
 
-          {/* Placeholder for more data */}
-          <div className="rounded-lg border-2 border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
-            <p>Data statistik lengkap akan ditampilkan di sini</p>
-            <p className="mt-1 text-xs">(Pertanian, UKM, Fasilitas, dll)</p>
-          </div>
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800">
+              <Hash className="h-4 w-4" />
+              Tambahan Informasi
+            </h3>
+
+          {/* Custom Fields / Informasi Tambahan */}
+          <CustomFieldsDisplay customFields={village.customFields} />
         </div>
       </div>
     </>
@@ -253,6 +255,112 @@ function StatCard({
         {unit && <span className="ml-1 text-xs font-normal text-gray-500">{unit}</span>}
       </div>
       {note && <div className="mt-0.5 text-xs text-amber-600">{note}</div>}
+    </div>
+  );
+}
+
+/**
+ * Custom Fields Display - Shows dynamic village information
+ */
+function CustomFieldsDisplay({ customFields }: { customFields?: { fieldKey: string; fieldLabel: string; fieldType: string; fieldValue: string; category: string }[] }) {
+  if (!customFields || customFields.length === 0) {
+    return (
+      <div className="rounded-lg border-2 border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
+        <p>Belum ada informasi tambahan</p>
+        <p className="mt-1 text-xs">(Tambahkan melalui halaman Edit Desa)</p>
+      </div>
+    );
+  }
+
+  // Group fields by category
+  const groupedFields = customFields.reduce((acc, field) => {
+    const category = field.category || 'Lainnya';
+    if (!acc[category]) acc[category] = [];
+    acc[category].push(field);
+    return acc;
+  }, {} as Record<string, typeof customFields>);
+
+  // Ensure URL has protocol
+  const ensureProtocol = (url: string): string => {
+    if (!url) return url;
+    const trimmed = url.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return `https://${trimmed}`;
+  };
+
+  // Render field value based on type
+  const renderFieldValue = (field: VillageCustomFieldData) => {
+    if (!field.fieldValue) return '-';
+    
+    switch (field.fieldType) {
+      case 'NUMBER':
+        const num = parseFloat(field.fieldValue);
+        return isNaN(num) ? field.fieldValue : num.toLocaleString('id-ID');
+      case 'URL':
+        return (
+          <a 
+            href={ensureProtocol(field.fieldValue)} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:underline"
+          >
+            Lihat →
+          </a>
+        );
+      case 'EMAIL':
+        return (
+          <a 
+            href={`mailto:${field.fieldValue}`}
+            className="text-blue-600 hover:underline"
+          >
+            {field.fieldValue}
+          </a>
+        );
+      case 'PHONE':
+        return (
+          <a 
+            href={`tel:${field.fieldValue}`}
+            className="text-blue-600 hover:underline"
+          >
+            {field.fieldValue}
+          </a>
+        );
+      case 'DATE':
+        try {
+          return new Date(field.fieldValue).toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          });
+        } catch {
+          return field.fieldValue;
+        }
+      default:
+        return field.fieldValue;
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {Object.entries(groupedFields).map(([category, fields]) => (
+        <div key={category} className="rounded-lg bg-gray-50 p-3">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            {category}
+          </h4>
+          <div className="space-y-2">
+            {fields.map((field) => (
+              <div key={field.fieldKey} className="flex items-start justify-between gap-2 text-sm">
+                <span className="text-gray-600">{field.fieldLabel}</span>
+                <span className="font-medium text-gray-800 text-right">
+                  {renderFieldValue(field)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
