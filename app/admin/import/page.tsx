@@ -6,16 +6,17 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, Database, TrendingUp } from 'lucide-react';
-import { importIdmData } from '@/actions/import-actions';
+import { Upload, FileSpreadsheet, CheckCircle2, AlertCircle, X, Download, Database, TrendingUp, AlertTriangle, Users } from 'lucide-react';
+import { importIdmData, importPovertyData } from '@/actions/import-actions';
 
-type ImportType = 'idm' | 'population' | 'potentials';
+type ImportType = 'idm' | 'poverty_extreme' | 'poverty_absolute' | 'population' | 'potentials';
 
 interface ImportTypeOption {
   id: ImportType;
   name: string;
   description: string;
   icon: React.ReactNode;
+  color: string;
   templateUrl?: string;
 }
 
@@ -25,18 +26,28 @@ const IMPORT_TYPES: ImportTypeOption[] = [
     name: 'Data IDM (Kemendesa)',
     description: 'Import skor dan status IDM dari data Kemendesa',
     icon: <TrendingUp className="h-5 w-5" />,
+    color: 'blue',
+  },
+  {
+    id: 'poverty_extreme',
+    name: 'Kemiskinan Extreme',
+    description: 'Import data desa miskin extreme (update status & populasi)',
+    icon: <AlertTriangle className="h-5 w-5" />,
+    color: 'orange',
+  },
+  {
+    id: 'poverty_absolute',
+    name: 'Kemiskinan Absolut',
+    description: 'Import data desa miskin absolut (update status & populasi)',
+    icon: <Users className="h-5 w-5" />,
+    color: 'yellow',
   },
   {
     id: 'population',
     name: 'Data Populasi (BPS)',
     description: 'Import data jumlah penduduk dari BPS',
     icon: <Database className="h-5 w-5" />,
-  },
-  {
-    id: 'potentials',
-    name: 'Potensi Desa',
-    description: 'Import data potensi dan komoditas desa',
-    icon: <Database className="h-5 w-5" />,
+    color: 'green',
   },
 ];
 
@@ -47,7 +58,12 @@ export default function ImportPage() {
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [importResult, setImportResult] = useState<{ updated: number; notFound: number; errors: string[] } | null>(null);
+  const [importResult, setImportResult] = useState<{ 
+    updated: number; 
+    notFound: number; 
+    notFoundList?: string[];
+    errors: string[] 
+  } | null>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -111,6 +127,24 @@ export default function ImportPage() {
           setUploadStatus('error');
           setErrorMessage(result.error || 'Gagal import data');
         }
+      } else if (selectedType === 'poverty_extreme' || selectedType === 'poverty_absolute') {
+        const povertyType = selectedType === 'poverty_extreme' ? 'extreme' : 'absolute';
+        const result = await importPovertyData(content, povertyType);
+        
+        if (result.success) {
+          setUploadStatus('success');
+          const statusLabel = povertyType === 'extreme' ? 'Miskin Extreme' : 'Miskin Absolut';
+          setSuccessMessage(`Berhasil update ${result.updated} desa dengan status ${statusLabel}`);
+          setImportResult({
+            updated: result.updated || 0,
+            notFound: result.notFound || 0,
+            notFoundList: result.notFoundList,
+            errors: result.errors || [],
+          });
+        } else {
+          setUploadStatus('error');
+          setErrorMessage(result.error || 'Gagal import data');
+        }
       } else {
         // TODO: Implement other import types
         await new Promise(resolve => setTimeout(resolve, 2000));
@@ -142,16 +176,25 @@ export default function ImportPage() {
         exampleRow = ['5201012001', '0.7523', 'MANDIRI'];
         fileName = 'template_data_idm.csv';
         break;
+      case 'poverty_extreme':
+        headers = ['NO', 'KABUPATEN/KOTA', 'KECAMATAN', 'DESA', 'TOTAL_INDIVIDU', 'TOTAL_KK'];
+        exampleRow = ['1', 'LOMBOK BARAT', 'SEKOTONG', 'BUWUN MAS', '3040', '1018'];
+        fileName = 'template_kemiskinan_extreme.csv';
+        break;
+      case 'poverty_absolute':
+        headers = ['NO', 'KABUPATEN/KOTA', 'KECAMATAN', 'DESA', 'TOTAL_INDIVIDU', 'TOTAL_KK'];
+        exampleRow = ['1', 'LOMBOK BARAT', 'SEKOTONG', 'BUWUN MAS', '6023', '2059'];
+        fileName = 'template_kemiskinan_absolut.csv';
+        break;
       case 'population':
         headers = ['KODE_DESA', 'JUMLAH_PENDUDUK', 'TAHUN'];
         exampleRow = ['5201012001', '1500', '2024'];
         fileName = 'template_data_populasi.csv';
         break;
-      case 'potentials':
-        headers = ['KODE_DESA', 'POTENSI_UTAMA', 'KOMODITAS_UNGGULAN'];
-        exampleRow = ['5201012001', 'PERTANIAN', 'PADI'];
-        fileName = 'template_data_potensi.csv';
-        break;
+      default:
+        headers = ['KODE_DESA', 'DATA'];
+        exampleRow = ['5201012001', 'contoh'];
+        fileName = 'template_data.csv';
     }
 
     const csvContent = [
@@ -187,33 +230,47 @@ export default function ImportPage() {
           {/* Import Type Selection */}
           <div className="rounded-xl bg-white p-6 shadow-sm">
             <h2 className="mb-4 text-lg font-semibold text-gray-800">Pilih Jenis Data</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {IMPORT_TYPES.map((type) => (
-                <button
-                  key={type.id}
-                  onClick={() => {
-                    setSelectedType(type.id);
-                    clearFile();
-                  }}
-                  className={`flex flex-col items-center rounded-lg border-2 p-4 text-center transition ${
-                    selectedType === type.id
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className={`mb-2 rounded-full p-2 ${
-                    selectedType === type.id ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-500'
-                  }`}>
-                    {type.icon}
-                  </div>
-                  <span className={`text-sm font-medium ${
-                    selectedType === type.id ? 'text-blue-700' : 'text-gray-700'
-                  }`}>
-                    {type.name}
-                  </span>
-                  <span className="mt-1 text-xs text-gray-500">{type.description}</span>
-                </button>
-              ))}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {IMPORT_TYPES.map((type) => {
+                const isSelected = selectedType === type.id;
+                const colorClasses = {
+                  blue: isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300',
+                  orange: isSelected ? 'border-orange-500 bg-orange-50' : 'border-gray-200 hover:border-orange-300',
+                  yellow: isSelected ? 'border-yellow-500 bg-yellow-50' : 'border-gray-200 hover:border-yellow-300',
+                  green: isSelected ? 'border-green-500 bg-green-50' : 'border-gray-200 hover:border-green-300',
+                };
+                const iconColorClasses = {
+                  blue: isSelected ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-500',
+                  orange: isSelected ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500',
+                  yellow: isSelected ? 'bg-yellow-100 text-yellow-600' : 'bg-gray-100 text-gray-500',
+                  green: isSelected ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500',
+                };
+                const textColorClasses = {
+                  blue: isSelected ? 'text-blue-700' : 'text-gray-700',
+                  orange: isSelected ? 'text-orange-700' : 'text-gray-700',
+                  yellow: isSelected ? 'text-yellow-700' : 'text-gray-700',
+                  green: isSelected ? 'text-green-700' : 'text-gray-700',
+                };
+                
+                return (
+                  <button
+                    key={type.id}
+                    onClick={() => {
+                      setSelectedType(type.id);
+                      clearFile();
+                    }}
+                    className={`flex flex-col items-center rounded-lg border-2 p-4 text-center transition ${colorClasses[type.color as keyof typeof colorClasses]}`}
+                  >
+                    <div className={`mb-2 rounded-full p-2 ${iconColorClasses[type.color as keyof typeof iconColorClasses]}`}>
+                      {type.icon}
+                    </div>
+                    <span className={`text-sm font-medium ${textColorClasses[type.color as keyof typeof textColorClasses]}`}>
+                      {type.name}
+                    </span>
+                    <span className="mt-1 text-xs text-gray-500">{type.description}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -291,10 +348,23 @@ export default function ImportPage() {
                     {importResult.notFound > 0 && (
                       <p>⚠️ Tidak ditemukan: <strong>{importResult.notFound}</strong> desa</p>
                     )}
+                    {importResult.notFoundList && importResult.notFoundList.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-amber-600 font-medium">Desa tidak ditemukan:</p>
+                        <ul className="ml-4 list-disc text-xs text-amber-600 max-h-32 overflow-y-auto">
+                          {importResult.notFoundList.map((desa, i) => (
+                            <li key={i}>{desa}</li>
+                          ))}
+                          {importResult.notFound > importResult.notFoundList.length && (
+                            <li>...dan {importResult.notFound - importResult.notFoundList.length} lainnya</li>
+                          )}
+                        </ul>
+                      </div>
+                    )}
                     {importResult.errors.length > 0 && (
                       <div className="mt-2">
-                        <p className="text-amber-600">Peringatan:</p>
-                        <ul className="ml-4 list-disc text-xs text-amber-600">
+                        <p className="text-red-600 font-medium">Error:</p>
+                        <ul className="ml-4 list-disc text-xs text-red-600">
                           {importResult.errors.slice(0, 5).map((err, i) => (
                             <li key={i}>{err}</li>
                           ))}
@@ -337,11 +407,11 @@ export default function ImportPage() {
             <ol className="space-y-3 text-sm text-gray-600">
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-600">1</span>
-                <span>Download template Excel yang telah disediakan</span>
+                <span>Pilih jenis data yang ingin di-import</span>
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-600">2</span>
-                <span>Isi data sesuai format kolom yang ada</span>
+                <span>Download template atau gunakan format CSV yang sesuai</span>
               </li>
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-600">3</span>
@@ -352,6 +422,45 @@ export default function ImportPage() {
                 <span>Periksa hasil import di halaman Data Desa</span>
               </li>
             </ol>
+          </div>
+
+          {/* Format Info based on selected type */}
+          <div className="rounded-xl bg-white p-6 shadow-sm">
+            <h2 className="mb-4 text-lg font-semibold text-gray-800">Format Data</h2>
+            {selectedType === 'idm' && (
+              <div className="text-sm text-gray-600 space-y-2">
+                <p>Kolom yang diperlukan:</p>
+                <ul className="ml-4 list-disc space-y-1">
+                  <li><code className="bg-gray-100 px-1 rounded">KODE_DESA</code> - Kode BPS desa</li>
+                  <li><code className="bg-gray-100 px-1 rounded">SKOR_IDM</code> - Skor IDM (0-1)</li>
+                  <li><code className="bg-gray-100 px-1 rounded">STATUS_IDM</code> - Status IDM</li>
+                </ul>
+              </div>
+            )}
+            {(selectedType === 'poverty_extreme' || selectedType === 'poverty_absolute') && (
+              <div className="text-sm text-gray-600 space-y-2">
+                <p>Kolom yang diperlukan:</p>
+                <ul className="ml-4 list-disc space-y-1">
+                  <li><code className="bg-gray-100 px-1 rounded">KABUPATEN/KOTA</code></li>
+                  <li><code className="bg-gray-100 px-1 rounded">KECAMATAN</code></li>
+                  <li><code className="bg-gray-100 px-1 rounded">DESA</code> - Nama desa</li>
+                  <li><code className="bg-gray-100 px-1 rounded">TOTAL_INDIVIDU</code> - Jumlah penduduk</li>
+                  <li><code className="bg-gray-100 px-1 rounded">TOTAL_KK</code> - Jumlah KK</li>
+                </ul>
+                <p className="mt-2 text-xs text-amber-600">
+                  ⚠️ Pencocokan berdasarkan nama desa (case-insensitive)
+                </p>
+              </div>
+            )}
+            {selectedType === 'population' && (
+              <div className="text-sm text-gray-600 space-y-2">
+                <p>Kolom yang diperlukan:</p>
+                <ul className="ml-4 list-disc space-y-1">
+                  <li><code className="bg-gray-100 px-1 rounded">KODE_DESA</code> - Kode BPS desa</li>
+                  <li><code className="bg-gray-100 px-1 rounded">JUMLAH_PENDUDUK</code></li>
+                </ul>
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -371,8 +480,9 @@ export default function ImportPage() {
           <div className="rounded-xl bg-amber-50 p-6">
             <h3 className="mb-2 font-semibold text-amber-800">⚠️ Perhatian</h3>
             <ul className="space-y-1 text-sm text-amber-700">
-              <li>• Data yang sudah ada akan di-update jika kode desa sama</li>
-              <li>• Pastikan kode desa sesuai dengan format Kemendagri</li>
+              <li>• Data yang sudah ada akan di-update</li>
+              <li>• Import kemiskinan akan mengubah status IDM desa</li>
+              <li>• Data KK disimpan sebagai informasi tambahan</li>
               <li>• Backup data sebelum melakukan import massal</li>
             </ul>
           </div>

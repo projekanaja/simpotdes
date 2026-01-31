@@ -242,3 +242,224 @@ function determineStatusFromScore(score: number): string {
   if (score >= 0.50) return "MISKIN_ABSOLUT";
   return "MISKIN_EXTREME";
 }
+
+// ============ POVERTY DATA IMPORT ============
+
+interface PovertyImportResult {
+  success: boolean;
+  updated?: number;
+  notFound?: number;
+  notFoundList?: string[];
+  errors?: string[];
+  error?: string;
+}
+
+function normalizeText(text: string): string {
+  return text
+    .toUpperCase()
+    .replace(/['"]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findPovertyColumnIndices(headers: string[]): Record<string, number> {
+  const normalized = headers.map(h => h.toUpperCase().replace(/[_\s\-/"']/g, ""));
+  
+  const indices: Record<string, number> = {
+    kabupaten: -1,
+    kecamatan: -1,
+    desa: -1,
+    totalIndividu: -1,
+    totalKK: -1,
+  };
+  
+  normalized.forEach((header, idx) => {
+    if (header.includes("KABUPATENKOTA") || header === "KABUPATEN" || header === "KOTA") {
+      indices.kabupaten = idx;
+    }
+    if (header === "KECAMATAN") {
+      indices.kecamatan = idx;
+    }
+    if (header === "DESA" || header === "KELURAHAN" || header === "DESAKELURAHAN") {
+      indices.desa = idx;
+    }
+    if (header.includes("TOTALINDIVIDU") || header === "INDIVIDU" || header === "JUMLAHINDIVIDU") {
+      indices.totalIndividu = idx;
+    }
+    if (header.includes("TOTALKK") || header === "KK" || header === "JUMLAHKK") {
+      indices.totalKK = idx;
+    }
+  });
+  
+  return indices;
+}
+
+/**
+ * Import Poverty Data (Kemiskinan Extreme atau Absolut)
+ * Updates IDM status, population, and adds custom fields for KK data
+ */
+export async function importPovertyData(
+  csvContent: string, 
+  povertyType: 'extreme' | 'absolute'
+): Promise<PovertyImportResult> {
+  // Rate limit check
+  const { rateLimit, RATE_LIMITS } = await import('@/lib/rate-limit');
+  const rateLimitResult = await rateLimit(RATE_LIMITS.IMPORT);
+  
+  if (!rateLimitResult.success) {
+    return { 
+      success: false, 
+      error: `Terlalu banyak import. Tunggu ${Math.ceil((rateLimitResult.reset * 1000 - Date.now()) / 60000)} menit lagi.`
+    };
+  }
+  
+  const idmStatus = povertyType === 'extreme' ? 'MISKIN_EXTREME' : 'MISKIN_ABSOLUT';
+  const statusLabel = povertyType === 'extreme' ? 'Miskin Extreme' : 'Miskin Absolut';
+  
+  try {
+    const rows = parseCSV(csvContent);
+    
+    if (rows.length < 2) {
+      return { success: false, error: "File CSV kosong atau tidak valid" };
+    }
+    
+    const columnIndices = findPovertyColumnIndices(rows[0]);
+    
+    if (columnIndices.desa === -1) {
+      return { 
+        success: false, 
+        error: `Kolom DESA tidak ditemukan. Header yang terdeteksi: ${rows[0].join(', ')}`
+      };
+    }
+    
+    let updated = 0;
+    let notFound = 0;
+    const notFoundList: string[] = [];
+    const errors: string[] = [];
+    
+    // Custom field keys
+    const kkFieldKey = `total_kk_${povertyType}`;
+    const kkFieldLabel = `Total KK ${statusLabel}`;
+    const individuFieldKey = `total_individu_${povertyType}`;
+    const individuFieldLabel = `Total Individu ${statusLabel}`;
+    
+    // Process data rows
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      if (row.length < 2) continue;
+      
+      const kabupaten = columnIndices.kabupaten !== -1 ? normalizeText(row[columnIndices.kabupaten] || "") : "";
+      const kecamatan = columnIndices.kecamatan !== -1 ? normalizeText(row[columnIndices.kecamatan] || "") : "";
+      const desa = normalizeText(row[columnIndices.desa] || "");
+      const totalIndividu = columnIndices.totalIndividu !== -1 ? parseInt(row[columnIndices.totalIndividu] || "0", 10) : 0;
+      const totalKK = columnIndices.totalKK !== -1 ? parseInt(row[columnIndices.totalKK] || "0", 10) : 0;
+      
+      if (!desa) continue;
+      
+      // Find village by name matching
+      const villages = await prisma.village.findMany({
+        where: {
+          name: {
+            equals: desa,
+            mode: 'insensitive',
+          },
+        },
+        include: {
+          customFields: true,
+        },
+      });
+      
+      // Filter by kecamatan if multiple matches
+      let village = villages[0];
+      if (villages.length > 1 && kecamatan) {
+        village = villages.find(v => 
+          normalizeText(v.districtName).includes(kecamatan) ||
+          kecamatan.includes(normalizeText(v.districtName))
+        ) || villages[0];
+      }
+      
+      if (!village) {
+        notFound++;
+        notFoundList.push(`${desa} (${kecamatan}, ${kabupaten})`);
+        continue;
+      }
+      
+      try {
+        // Update village IDM status and population
+        await prisma.village.update({
+          where: { id: village.id },
+          data: {
+            idmStatus: idmStatus as any,
+            population: totalIndividu,
+          },
+        });
+        
+        // Upsert custom field for Total KK
+        if (totalKK > 0) {
+          const existingKKField = village.customFields.find(f => f.fieldKey === kkFieldKey);
+          
+          if (existingKKField) {
+            await prisma.villageCustomField.update({
+              where: { id: existingKKField.id },
+              data: { fieldValue: totalKK.toString() },
+            });
+          } else {
+            await prisma.villageCustomField.create({
+              data: {
+                villageId: village.id,
+                fieldKey: kkFieldKey,
+                fieldLabel: kkFieldLabel,
+                fieldType: 'NUMBER',
+                fieldValue: totalKK.toString(),
+                fieldOrder: 10,
+                category: 'Kemiskinan',
+              },
+            });
+          }
+        }
+        
+        // Upsert custom field for Total Individu
+        if (totalIndividu > 0) {
+          const existingIndividuField = village.customFields.find(f => f.fieldKey === individuFieldKey);
+          
+          if (existingIndividuField) {
+            await prisma.villageCustomField.update({
+              where: { id: existingIndividuField.id },
+              data: { fieldValue: totalIndividu.toString() },
+            });
+          } else {
+            await prisma.villageCustomField.create({
+              data: {
+                villageId: village.id,
+                fieldKey: individuFieldKey,
+                fieldLabel: individuFieldLabel,
+                fieldType: 'NUMBER',
+                fieldValue: totalIndividu.toString(),
+                fieldOrder: 11,
+                category: 'Kemiskinan',
+              },
+            });
+          }
+        }
+        
+        updated++;
+      } catch (error) {
+        errors.push(`Gagal update ${village.name}: ${error}`);
+      }
+    }
+    
+    return {
+      success: true,
+      updated,
+      notFound,
+      notFoundList: notFoundList.length > 0 ? notFoundList.slice(0, 20) : undefined,
+      errors: errors.length > 0 ? errors : undefined,
+    };
+    
+  } catch (error) {
+    return {
+      success: false,
+      error: `Error parsing CSV: ${error instanceof Error ? error.message : 'Unknown error'}`
+    };
+  }
+}

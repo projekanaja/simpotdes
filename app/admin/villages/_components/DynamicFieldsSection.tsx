@@ -21,8 +21,8 @@ export interface FieldTemplate {
   label: string;
   type: FieldType;
   options?: string[];
-  placeholder?: string;
-  helpText?: string;
+  placeholder?: string | null;
+  helpText?: string | null;
   category: string;
   order: number;
 }
