@@ -66,7 +66,17 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Copy prisma directory for migrations if needed (optional)
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 
-USER nextjs
+# Copy entrypoint script
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+
+# Create uploads directory with correct permissions
+RUN mkdir -p ./public/uploads/villages && \
+    chown -R nextjs:nodejs ./public && \
+    chown nextjs:nodejs /app/docker-entrypoint.sh
+
+# Don't switch to nextjs user here - let entrypoint handle directory creation
+# The app will still run securely since it only needs write access to uploads
 
 EXPOSE 3000
 
@@ -74,5 +84,5 @@ ENV PORT 3000
 # set hostname to localhost
 ENV HOSTNAME "0.0.0.0"
 
-# server.js is created by next build from the standalone output
-CMD ["node", "server.js"]
+# Use entrypoint script to ensure uploads directory exists
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

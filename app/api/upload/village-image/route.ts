@@ -72,10 +72,17 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Upload error:', error);
-    return NextResponse.json(
-      { error: 'Failed to upload image' },
-      { status: 500 }
-    );
+    
+    // More detailed error response for debugging
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    const errorDetails = {
+      error: 'Failed to upload image',
+      details: errorMessage,
+      cwd: process.cwd(),
+      uploadPath: path.join(process.cwd(), 'public', 'uploads', 'villages'),
+    };
+    
+    return NextResponse.json(errorDetails, { status: 500 });
   }
 }
 
