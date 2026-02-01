@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Loader2 } from 'lucide-react';
 import { updateVillage } from '@/actions/village-actions';
-import { saveVillageCustomFields } from '@/actions/custom-fields-actions';
+import { saveVillageCustomFields, FormTemplateData } from '@/actions/custom-fields-actions';
 import { VillageForm, VillageFormData } from '../../../_components/VillageForm';
 import { DynamicFieldsSection, CustomField, FieldTemplate } from '../../../_components/DynamicFieldsSection';
 import { useToast } from '@/components/shared';
@@ -13,9 +13,10 @@ interface EditVillageFormProps {
   initialData: VillageFormData;
   initialCustomFields: CustomField[];
   fieldTemplates: FieldTemplate[];
+  formTemplates: FormTemplateData[];
 }
 
-export function EditVillageForm({ initialData, initialCustomFields, fieldTemplates }: EditVillageFormProps) {
+export function EditVillageForm({ initialData, initialCustomFields, fieldTemplates, formTemplates }: EditVillageFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [customFields, setCustomFields] = useState<CustomField[]>(initialCustomFields);
@@ -89,6 +90,7 @@ export function EditVillageForm({ initialData, initialCustomFields, fieldTemplat
       <DynamicFieldsSection
         initialFields={customFields}
         availableTemplates={fieldTemplates}
+        formTemplates={formTemplates}
         onFieldsChange={setCustomFields}
       />
 

@@ -262,3 +262,137 @@ export async function saveVillageCustomFields(villageId: string, fields: CustomF
     return { success: false, error: 'Gagal menyimpan custom fields' };
   }
 }
+
+// ============ FORM TEMPLATES ============
+
+export interface FormTemplateFieldInput {
+  fieldKey: string;
+  fieldLabel: string;
+  fieldType: string;
+  options?: string[];
+  category: string;
+  order: number;
+}
+
+export interface FormTemplateData {
+  id: string;
+  name: string;
+  description?: string | null;
+  isDefault: boolean;
+  fields: FormTemplateFieldInput[];
+}
+
+/**
+ * Get all form templates
+ */
+export async function getFormTemplates() {
+  try {
+    const templates = await prisma.formTemplate.findMany({
+      include: {
+        fields: {
+          orderBy: [{ category: 'asc' }, { order: 'asc' }],
+        },
+      },
+      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+    });
+
+    return {
+      success: true,
+      data: templates.map(t => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        isDefault: t.isDefault,
+        fields: t.fields.map(f => ({
+          fieldKey: f.fieldKey,
+          fieldLabel: f.fieldLabel,
+          fieldType: f.fieldType,
+          options: f.options as string[] | undefined,
+          category: f.category,
+          order: f.order,
+        })),
+      })),
+    };
+  } catch (error) {
+    console.error('Error fetching form templates:', error);
+    return { success: false, error: 'Gagal mengambil form templates' };
+  }
+}
+
+/**
+ * Create a new form template from current fields
+ */
+export async function createFormTemplate(
+  name: string,
+  description: string | undefined,
+  fields: FormTemplateFieldInput[]
+) {
+  try {
+    const template = await prisma.formTemplate.create({
+      data: {
+        name,
+        description,
+        fields: {
+          create: fields.map((f, idx) => ({
+            fieldKey: f.fieldKey,
+            fieldLabel: f.fieldLabel,
+            fieldType: f.fieldType as any,
+            options: f.options,
+            category: f.category,
+            order: f.order ?? idx,
+          })),
+        },
+      },
+      include: { fields: true },
+    });
+
+    revalidatePath('/admin/villages');
+    return { success: true, data: template };
+  } catch (error) {
+    console.error('Error creating form template:', error);
+    return { success: false, error: 'Gagal membuat form template' };
+  }
+}
+
+/**
+ * Delete a form template
+ */
+export async function deleteFormTemplate(id: string) {
+  try {
+    await prisma.formTemplate.delete({
+      where: { id },
+    });
+
+    revalidatePath('/admin/villages');
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting form template:', error);
+    return { success: false, error: 'Gagal menghapus form template' };
+  }
+}
+
+/**
+ * Set a form template as default
+ */
+export async function setDefaultFormTemplate(id: string) {
+  try {
+    // Remove default from all templates
+    await prisma.formTemplate.updateMany({
+      where: { isDefault: true },
+      data: { isDefault: false },
+    });
+
+    // Set the new default
+    await prisma.formTemplate.update({
+      where: { id },
+      data: { isDefault: true },
+    });
+
+    revalidatePath('/admin/villages');
+    return { success: true };
+  } catch (error) {
+    console.error('Error setting default form template:', error);
+    return { success: false, error: 'Gagal mengatur template default' };
+  }
+}
+

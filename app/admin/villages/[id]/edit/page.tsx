@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { getVillageFullDetails } from '@/actions/village-actions';
-import { getVillageCustomFields, getFieldTemplates } from '@/actions/custom-fields-actions';
+import { getVillageCustomFields, getFieldTemplates, getFormTemplates } from '@/actions/custom-fields-actions';
 import { EditVillageForm } from './_components/EditVillageForm';
 
 interface PageProps {
@@ -15,10 +15,11 @@ export default async function EditVillagePage({ params }: PageProps) {
   const { id } = await params;
   
   // Fetch village data, custom fields, and templates in parallel
-  const [villageResult, customFieldsResult, templatesResult] = await Promise.all([
+  const [villageResult, customFieldsResult, templatesResult, formTemplatesResult] = await Promise.all([
     getVillageFullDetails(id),
     getVillageCustomFields(id),
     getFieldTemplates(),
+    getFormTemplates(),
   ]);
   
   if (!villageResult.success || !villageResult.data) {
@@ -47,6 +48,7 @@ export default async function EditVillagePage({ params }: PageProps) {
         initialData={villageResult.data}
         initialCustomFields={customFieldsResult.data || []}
         fieldTemplates={templatesResult.data || []}
+        formTemplates={formTemplatesResult.data || []}
       />
     </div>
   );

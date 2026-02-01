@@ -193,6 +193,37 @@ model FieldTemplate {
   @@index([isActive])
 }
 
+// Form template - kumpulan field templates yang bisa dipakai ulang
+model FormTemplate {
+  id          String               @id @default(cuid())
+  name        String               // "Template Desa Pertanian", "Template Desa Wisata"
+  description String?
+  isDefault   Boolean              @default(false) // Template default untuk desa baru
+  
+  fields      FormTemplateField[]
+  
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  
+  @@index([isDefault])
+}
+
+// Field dalam form template
+model FormTemplateField {
+  id             String       @id @default(cuid())
+  formTemplateId String
+  formTemplate   FormTemplate @relation(fields: [formTemplateId], references: [id], onDelete: Cascade)
+  
+  fieldKey       String
+  fieldLabel     String
+  fieldType      FieldType    @default(TEXT)
+  options        Json?        // For SELECT type
+  category       String       @default("Umum")
+  order          Int          @default(0)
+  
+  @@index([formTemplateId])
+}
+
 enum FieldType {
   TEXT
   TEXTAREA

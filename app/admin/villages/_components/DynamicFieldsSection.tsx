@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X, Save, FolderOpen, Star, StarOff } from 'lucide-react';
+import { 
+  createFormTemplate, 
+  deleteFormTemplate, 
+  setDefaultFormTemplate,
+  FormTemplateData 
+} from '@/actions/custom-fields-actions';
 
 export type FieldType = 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'EMAIL' | 'PHONE' | 'URL' | 'DATE' | 'SELECT';
 
@@ -30,6 +36,7 @@ export interface FieldTemplate {
 interface Props {
   initialFields: CustomField[];
   availableTemplates: FieldTemplate[];
+  formTemplates?: FormTemplateData[];
   onFieldsChange: (fields: CustomField[]) => void;
 }
 
@@ -58,6 +65,7 @@ const CATEGORIES = [
 export function DynamicFieldsSection({
   initialFields,
   availableTemplates,
+  formTemplates = [],
   onFieldsChange,
 }: Props) {
   const [fields, setFields] = useState<CustomField[]>(initialFields);
@@ -72,6 +80,14 @@ export function DynamicFieldsSection({
   const [customCategoryInput, setCustomCategoryInput] = useState('');
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customOptions, setCustomOptions] = useState(''); // For SELECT type
+  
+  // Form template modal states
+  const [isFormTemplateModalOpen, setIsFormTemplateModalOpen] = useState(false);
+  const [formTemplateMode, setFormTemplateMode] = useState<'save' | 'load'>('load');
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [newTemplateDescription, setNewTemplateDescription] = useState('');
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [localFormTemplates, setLocalFormTemplates] = useState<FormTemplateData[]>(formTemplates);
 
   const resetModalForm = () => {
     setSelectedTemplate('');
@@ -154,6 +170,129 @@ export function DynamicFieldsSection({
     setFields(updated);
     onFieldsChange(updated);
     closeModal();
+  };
+
+  // Form Template Functions
+  const openFormTemplateModal = (mode: 'save' | 'load') => {
+    setFormTemplateMode(mode);
+    setNewTemplateName('');
+    setNewTemplateDescription('');
+    setIsFormTemplateModalOpen(true);
+  };
+
+  const closeFormTemplateModal = () => {
+    setIsFormTemplateModalOpen(false);
+    setNewTemplateName('');
+    setNewTemplateDescription('');
+  };
+
+  const handleSaveAsTemplate = async () => {
+    if (!newTemplateName.trim()) {
+      alert('Nama template harus diisi');
+      return;
+    }
+
+    if (fields.length === 0) {
+      alert('Tidak ada field untuk disimpan sebagai template');
+      return;
+    }
+
+    setIsSavingTemplate(true);
+    try {
+      const templateFields = fields.map((f, idx) => ({
+        fieldKey: f.fieldKey,
+        fieldLabel: f.fieldLabel,
+        fieldType: f.fieldType,
+        category: f.category,
+        order: idx,
+      }));
+
+      const result = await createFormTemplate(
+        newTemplateName.trim(),
+        newTemplateDescription.trim() || undefined,
+        templateFields
+      );
+
+      if (result.success && result.data) {
+        // Update local templates list
+        setLocalFormTemplates(prev => [...prev, {
+          id: result.data!.id,
+          name: result.data!.name,
+          description: result.data!.description,
+          isDefault: result.data!.isDefault,
+          fields: templateFields,
+        }]);
+        alert('Template berhasil disimpan!');
+        closeFormTemplateModal();
+      } else {
+        alert(result.error || 'Gagal menyimpan template');
+      }
+    } catch (error) {
+      console.error('Error saving template:', error);
+      alert('Terjadi kesalahan saat menyimpan template');
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  const handleLoadTemplate = (template: FormTemplateData) => {
+    // Convert template fields to custom fields (without values)
+    const newFields: CustomField[] = template.fields.map((f, idx) => ({
+      fieldKey: f.fieldKey,
+      fieldLabel: f.fieldLabel,
+      fieldType: f.fieldType as FieldType,
+      fieldValue: '',
+      fieldOrder: idx,
+      category: f.category,
+    }));
+
+    // Merge with existing fields (keep existing values, add new fields)
+    const existingKeys = new Set(fields.map(f => f.fieldKey));
+    const fieldsToAdd = newFields.filter(f => !existingKeys.has(f.fieldKey));
+    
+    const merged = [...fields, ...fieldsToAdd];
+    setFields(merged);
+    onFieldsChange(merged);
+    closeFormTemplateModal();
+    
+    if (fieldsToAdd.length > 0) {
+      alert(`${fieldsToAdd.length} field ditambahkan dari template "${template.name}"`);
+    } else {
+      alert('Semua field dari template sudah ada');
+    }
+  };
+
+  const handleDeleteTemplate = async (templateId: string, templateName: string) => {
+    if (!confirm(`Hapus template "${templateName}"?`)) return;
+
+    try {
+      const result = await deleteFormTemplate(templateId);
+      if (result.success) {
+        setLocalFormTemplates(prev => prev.filter(t => t.id !== templateId));
+      } else {
+        alert(result.error || 'Gagal menghapus template');
+      }
+    } catch (error) {
+      console.error('Error deleting template:', error);
+      alert('Terjadi kesalahan saat menghapus template');
+    }
+  };
+
+  const handleSetDefault = async (templateId: string) => {
+    try {
+      const result = await setDefaultFormTemplate(templateId);
+      if (result.success) {
+        setLocalFormTemplates(prev => prev.map(t => ({
+          ...t,
+          isDefault: t.id === templateId,
+        })));
+      } else {
+        alert(result.error || 'Gagal mengatur template default');
+      }
+    } catch (error) {
+      console.error('Error setting default template:', error);
+      alert('Terjadi kesalahan');
+    }
   };
 
   const updateField = (index: number, value: string) => {
@@ -303,14 +442,37 @@ export function DynamicFieldsSection({
             Data statistik seperti pertanian, UKM, fasilitas, dan informasi lainnya
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openModal}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          Tambah Field
-        </button>
+        <div className="flex gap-2">
+          {/* Form Template Buttons */}
+          <button
+            type="button"
+            onClick={() => openFormTemplateModal('load')}
+            className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+            title="Muat form template"
+          >
+            <FolderOpen className="h-4 w-4" />
+            Template
+          </button>
+          {fields.length > 0 && (
+            <button
+              type="button"
+              onClick={() => openFormTemplateModal('save')}
+              className="flex items-center gap-2 rounded-lg border border-green-300 px-3 py-2 text-sm font-medium text-green-700 transition hover:bg-green-50"
+              title="Simpan sebagai template"
+            >
+              <Save className="h-4 w-4" />
+              Simpan Template
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openModal}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Field
+          </button>
+        </div>
       </div>
 
       {/* Existing Fields by Category */}
@@ -561,6 +723,200 @@ export function DynamicFieldsSection({
                     Tambahkan
                   </button>
                 </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Form Template Modal */}
+      {isFormTemplateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl max-h-[80vh] overflow-hidden flex flex-col">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-800">
+                {formTemplateMode === 'save' ? 'Simpan sebagai Template' : 'Muat Form Template'}
+              </h3>
+              <button
+                type="button"
+                onClick={closeFormTemplateModal}
+                className="rounded-lg p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Mode Toggle */}
+            <div className="mb-4 flex rounded-lg bg-gray-100 p-1">
+              <button
+                type="button"
+                onClick={() => setFormTemplateMode('load')}
+                className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition ${
+                  formTemplateMode === 'load'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-800'
+                }`}
+              >
+                Muat Template
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormTemplateMode('save')}
+                className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition ${
+                  formTemplateMode === 'save'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-800'
+                }`}
+              >
+                Simpan Baru
+              </button>
+            </div>
+
+            {formTemplateMode === 'load' ? (
+              /* Load Template */
+              <div className="flex-1 overflow-y-auto">
+                {localFormTemplates.length === 0 ? (
+                  <div className="rounded-lg border-2 border-dashed border-gray-200 p-8 text-center">
+                    <p className="text-sm text-gray-500">Belum ada form template tersimpan</p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Buat field dan simpan sebagai template untuk digunakan di desa lain
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {localFormTemplates.map(template => (
+                      <div
+                        key={template.id}
+                        className="rounded-lg border border-gray-200 p-4 hover:border-blue-300 transition"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-medium text-gray-800">{template.name}</h4>
+                              {template.isDefault && (
+                                <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                            {template.description && (
+                              <p className="mt-1 text-sm text-gray-500">{template.description}</p>
+                            )}
+                            <p className="mt-2 text-xs text-gray-400">
+                              {template.fields.length} field: {' '}
+                              {template.fields.slice(0, 3).map(f => f.fieldLabel).join(', ')}
+                              {template.fields.length > 3 && ` +${template.fields.length - 3} lainnya`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSetDefault(template.id)}
+                              className={`rounded p-1.5 transition ${
+                                template.isDefault
+                                  ? 'text-yellow-500'
+                                  : 'text-gray-400 hover:text-yellow-500 hover:bg-yellow-50'
+                              }`}
+                              title={template.isDefault ? 'Template default' : 'Jadikan default'}
+                            >
+                              {template.isDefault ? (
+                                <Star className="h-4 w-4 fill-current" />
+                              ) : (
+                                <StarOff className="h-4 w-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTemplate(template.id, template.name)}
+                              className="rounded p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                              title="Hapus template"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadTemplate(template)}
+                          className="mt-3 w-full rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-100"
+                        >
+                          Gunakan Template Ini
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Save Template */
+              <div className="space-y-4">
+                {fields.length === 0 ? (
+                  <div className="rounded-lg border-2 border-dashed border-gray-200 p-8 text-center">
+                    <p className="text-sm text-gray-500">Tidak ada field untuk disimpan</p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Tambahkan field terlebih dahulu sebelum menyimpan sebagai template
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Nama Template <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newTemplateName}
+                        onChange={(e) => setNewTemplateName(e.target.value)}
+                        placeholder="Contoh: Template Desa Pertanian"
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Deskripsi (opsional)
+                      </label>
+                      <textarea
+                        value={newTemplateDescription}
+                        onChange={(e) => setNewTemplateDescription(e.target.value)}
+                        placeholder="Deskripsi singkat tentang template ini"
+                        rows={2}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div className="rounded-lg bg-gray-50 p-3">
+                      <p className="text-xs font-medium text-gray-600 mb-2">
+                        Field yang akan disimpan ({fields.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {fields.map(f => (
+                          <span
+                            key={f.fieldKey}
+                            className="rounded-full bg-white px-2 py-1 text-xs text-gray-600 border border-gray-200"
+                          >
+                            {f.fieldLabel}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={closeFormTemplateModal}
+                        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveAsTemplate}
+                        disabled={!newTemplateName.trim() || isSavingTemplate}
+                        className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-50"
+                      >
+                        {isSavingTemplate ? 'Menyimpan...' : 'Simpan Template'}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
