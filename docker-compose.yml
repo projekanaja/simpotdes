@@ -34,12 +34,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     networks:
       - simpotdes-net
 
+  # Migration service - run manually when needed
+  # Usage: docker-compose run --rm migrate
   migrate:
+    profiles: ["tools"]
     image: node:20-alpine
     working_dir: /app
     volumes:
@@ -63,3 +64,5 @@ volumes:
 
 networks:
   simpotdes-net:
+    external: true
+    name: tunnel
