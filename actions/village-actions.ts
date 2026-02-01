@@ -5,6 +5,7 @@
 
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { villageRepository } from '@/lib/repositories';
 import type { VillageFilter, PaginatedResult, VillageDTO } from '@/types/repositories';
 import type { VillageFeature, IDMStatus } from '@/types/domain';
@@ -236,6 +237,9 @@ export async function createVillage(input: CreateVillageInput): Promise<{
       },
     });
 
+    // Invalidate cache setelah create
+    revalidatePath('/');
+
     return {
       success: true,
       data: {
@@ -320,6 +324,9 @@ export async function updateVillage(
         profileImage: input.profileImage ?? existing.profileImage,
       },
     });
+
+    // Invalidate cache setelah update
+    revalidatePath('/');
 
     return {
       success: true,

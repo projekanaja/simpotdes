@@ -4,6 +4,7 @@
 
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
 
 // IDM Status mapping
@@ -218,6 +219,9 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
         errors.push(`Gagal update ${(village as VillageData).id}: ${error}`);
       }
     }
+    
+    // Invalidate cache setelah import
+    revalidatePath('/');
     
     return {
       success: true,
@@ -447,6 +451,9 @@ export async function importPovertyData(
         errors.push(`Gagal update ${village.name}: ${error}`);
       }
     }
+    
+    // Invalidate cache setelah import
+    revalidatePath('/');
     
     return {
       success: true,

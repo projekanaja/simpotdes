@@ -4,24 +4,25 @@
  */
 
 import { HomePage } from "./_components/HomePage";
-import { getVillagesGeoJSON, getRegencyStats, getIdmStatusDistribution } from "@/actions/village-actions";
+import { 
+  getCachedVillagesGeoJSON, 
+  getCachedRegencyStats, 
+  getCachedIdmDistribution 
+} from "@/lib/cache/villages";
 
-// Force dynamic rendering - data must be fetched at runtime, not build time
-// This is required because database is not available during Docker build
-export const dynamic = 'force-dynamic';
+// ISR: Revalidate every 1 hour (matches cache TTL)
+export const revalidate = 3600;
 
 export default async function Page() {
-  // Fetch data from database (Server Component)
-  const [geoJsonResult, statsResult, idmResult] = await Promise.all([
-    getVillagesGeoJSON(),
-    getRegencyStats(),
-    getIdmStatusDistribution(),
+  // Fetch data from cache (Server Component)
+  const [geoJson, regencyStats, idmDistribution] = await Promise.all([
+    getCachedVillagesGeoJSON(),
+    getCachedRegencyStats(),
+    getCachedIdmDistribution(),
   ]);
 
-  // Calculate statistics from real data
-  const villageFeatures = geoJsonResult.success ? geoJsonResult.data?.features ?? [] : [];
-  const regencyStats = statsResult.success ? statsResult.data ?? [] : [];
-  const idmDistribution = idmResult.success ? idmResult.data ?? [] : [];
+  // Calculate statistics from cached data
+  const villageFeatures = geoJson.features ?? [];
 
   // Aggregate stats
   const totalVillages = regencyStats.reduce((sum, r) => sum + r.totalVillages, 0);
