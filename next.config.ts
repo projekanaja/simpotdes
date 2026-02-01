@@ -24,6 +24,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Rewrite /uploads/* to /api/uploads/* for standalone mode compatibility
+  async rewrites() {
+    return [
+      {
+        source: '/uploads/:path*',
+        destination: '/api/uploads/:path*',
+      },
+    ];
+  },
   // Security headers
   async headers() {
     return [

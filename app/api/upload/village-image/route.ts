@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(bytes);
     await writeFile(filePath, buffer);
 
-    // Return public URL
+    // Return public URL (will be rewritten to /api/uploads/* by next.config)
     const publicUrl = `/uploads/villages/${fileName}`;
 
     return NextResponse.json({
