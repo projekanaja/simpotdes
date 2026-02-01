@@ -6,8 +6,8 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
--- CreateTable
-CREATE TABLE "VillageCustomField" (
+-- CreateTable (idempotent)
+CREATE TABLE IF NOT EXISTS "VillageCustomField" (
     "id" TEXT NOT NULL,
     "villageId" TEXT NOT NULL,
     "fieldKey" TEXT NOT NULL,
@@ -22,8 +22,8 @@ CREATE TABLE "VillageCustomField" (
     CONSTRAINT "VillageCustomField_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
-CREATE TABLE "FieldTemplate" (
+-- CreateTable (idempotent)
+CREATE TABLE IF NOT EXISTS "FieldTemplate" (
     "id" TEXT NOT NULL,
     "key" TEXT NOT NULL,
     "label" TEXT NOT NULL,
@@ -41,8 +41,8 @@ CREATE TABLE "FieldTemplate" (
     CONSTRAINT "FieldTemplate_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
-CREATE TABLE "FormTemplate" (
+-- CreateTable (idempotent)
+CREATE TABLE IF NOT EXISTS "FormTemplate" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
@@ -53,8 +53,8 @@ CREATE TABLE "FormTemplate" (
     CONSTRAINT "FormTemplate_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
-CREATE TABLE "FormTemplateField" (
+-- CreateTable (idempotent)
+CREATE TABLE IF NOT EXISTS "FormTemplateField" (
     "id" TEXT NOT NULL,
     "formTemplateId" TEXT NOT NULL,
     "fieldKey" TEXT NOT NULL,
@@ -67,32 +67,42 @@ CREATE TABLE "FormTemplateField" (
     CONSTRAINT "FormTemplateField_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE INDEX "VillageCustomField_villageId_idx" ON "VillageCustomField"("villageId");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "VillageCustomField_villageId_idx" ON "VillageCustomField"("villageId");
 
--- CreateIndex
-CREATE INDEX "VillageCustomField_category_idx" ON "VillageCustomField"("category");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "VillageCustomField_category_idx" ON "VillageCustomField"("category");
 
--- CreateIndex
-CREATE UNIQUE INDEX "VillageCustomField_villageId_fieldKey_key" ON "VillageCustomField"("villageId", "fieldKey");
+-- CreateIndex (idempotent)
+CREATE UNIQUE INDEX IF NOT EXISTS "VillageCustomField_villageId_fieldKey_key" ON "VillageCustomField"("villageId", "fieldKey");
 
--- CreateIndex
-CREATE UNIQUE INDEX "FieldTemplate_key_key" ON "FieldTemplate"("key");
+-- CreateIndex (idempotent)
+CREATE UNIQUE INDEX IF NOT EXISTS "FieldTemplate_key_key" ON "FieldTemplate"("key");
 
--- CreateIndex
-CREATE INDEX "FieldTemplate_category_idx" ON "FieldTemplate"("category");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "FieldTemplate_category_idx" ON "FieldTemplate"("category");
 
--- CreateIndex
-CREATE INDEX "FieldTemplate_isActive_idx" ON "FieldTemplate"("isActive");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "FieldTemplate_isActive_idx" ON "FieldTemplate"("isActive");
 
--- CreateIndex
-CREATE INDEX "FormTemplate_isDefault_idx" ON "FormTemplate"("isDefault");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "FormTemplate_isDefault_idx" ON "FormTemplate"("isDefault");
 
--- CreateIndex
-CREATE INDEX "FormTemplateField_formTemplateId_idx" ON "FormTemplateField"("formTemplateId");
+-- CreateIndex (idempotent)
+CREATE INDEX IF NOT EXISTS "FormTemplateField_formTemplateId_idx" ON "FormTemplateField"("formTemplateId");
 
--- AddForeignKey
-ALTER TABLE "VillageCustomField" ADD CONSTRAINT "VillageCustomField_villageId_fkey" FOREIGN KEY ("villageId") REFERENCES "Village"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- AddForeignKey (idempotent)
+DO $$
+BEGIN
+    ALTER TABLE "VillageCustomField" ADD CONSTRAINT "VillageCustomField_villageId_fkey" FOREIGN KEY ("villageId") REFERENCES "Village"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "FormTemplateField" ADD CONSTRAINT "FormTemplateField_formTemplateId_fkey" FOREIGN KEY ("formTemplateId") REFERENCES "FormTemplate"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- AddForeignKey (idempotent)
+DO $$
+BEGIN
+    ALTER TABLE "FormTemplateField" ADD CONSTRAINT "FormTemplateField_formTemplateId_fkey" FOREIGN KEY ("formTemplateId") REFERENCES "FormTemplate"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
