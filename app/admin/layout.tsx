@@ -4,19 +4,14 @@
  */
 
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
 import { 
   LogOut,
   MapPin,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/shared';
 import { SidebarNav } from './_components/SidebarNav';
-
-// TODO: Add actual auth check
-async function getSession() {
-  // Placeholder - replace with NextAuth getServerSession
-  return { user: { name: 'Admin', email: 'admin@simpotdes.ntb.prov.go.id', role: 'ADMIN' } };
-}
+import { getSession } from '@/lib/auth';
+import { logoutUser } from '@/actions/auth-actions';
 
 export default async function AdminLayout({
   children,
@@ -55,12 +50,14 @@ export default async function AdminLayout({
               <p className="text-sm font-medium">{session.user.name}</p>
               <p className="text-xs text-slate-400">{session.user.role}</p>
             </div>
-            <button 
-              className="rounded p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
-              title="Logout"
-            >
-              <LogOut size={18} />
-            </button>
+            <form action={logoutUser}>
+              <button 
+                className="rounded p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
+                title="Logout"
+              >
+                <LogOut size={18} />
+              </button>
+            </form>
           </div>
         </div>
       </aside>

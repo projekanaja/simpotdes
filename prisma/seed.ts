@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import { PrismaClient, Role } from '@prisma/client';
+import { hashPassword } from '../lib/password';
 
 const connectionString = process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/simpotdes?schema=public";
 const pool = new pg.Pool({ connectionString });
@@ -15,12 +16,16 @@ async function main() {
   const adminEmail = 'admin@simpotdes.ntb.prov.go.id';
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
-    update: {},
+    update: {
+      name: 'Admin SIMPOTDES',
+      role: Role.ADMIN,
+      password: hashPassword('admin123'),
+    },
     create: {
       email: adminEmail,
       name: 'Admin SIMPOTDES',
       role: Role.ADMIN,
-      password: 'admin-password-123', 
+      password: hashPassword('admin123'),
     },
   });
   console.log(`👤 Admin created: ${admin.email}`);
