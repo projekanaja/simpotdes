@@ -110,8 +110,10 @@ export default async function VillagesPage({ searchParams }: PageProps) {
         >
           <option value="" className="text-gray-500">Semua Status IDM</option>
           <option value="MANDIRI">Mandiri</option>
-          <option value="MISKIN_ABSOLUT">Miskin Absolut</option>
-          <option value="MISKIN_EXTREME">Miskin Extreme</option>
+          <option value="MAJU">Maju</option>
+          <option value="BERKEMBANG">Berkembang</option>
+          <option value="TERTINGGAL">Tertinggal</option>
+          <option value="SANGAT_TERTINGGAL">Sangat Tertinggal</option>
         </select>
         <button 
           type="submit"
@@ -309,15 +311,19 @@ function generatePageNumbers(current: number, total: number): (number | string)[
 
 function IdmBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    MANDIRI: 'bg-green-100 text-green-700',
-    MISKIN_ABSOLUT: 'bg-yellow-100 text-yellow-700',
-    MISKIN_EXTREME: 'bg-orange-100 text-orange-700',
+    MANDIRI:          'bg-green-100 text-green-700',
+    MAJU:             'bg-blue-100 text-blue-700',
+    BERKEMBANG:       'bg-yellow-100 text-yellow-700',
+    TERTINGGAL:       'bg-orange-100 text-orange-700',
+    SANGAT_TERTINGGAL:'bg-red-100 text-red-700',
   };
 
   const labels: Record<string, string> = {
-    MANDIRI: 'Mandiri',
-    MISKIN_ABSOLUT: 'Miskin Absolut',
-    MISKIN_EXTREME: 'Miskin Extreme',
+    MANDIRI:          'Mandiri',
+    MAJU:             'Maju',
+    BERKEMBANG:       'Berkembang',
+    TERTINGGAL:       'Tertinggal',
+    SANGAT_TERTINGGAL:'Sangat Tertinggal',
   };
 
   return (

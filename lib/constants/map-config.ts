@@ -71,29 +71,38 @@ export const DISTRICT_NAMES: Record<LombokDistrict, string> = {
 // ============================================
 
 /**
- * Color scale for IDM Status (Choropleth Map)
- * - MISKIN_EXTREME: Orange (kemiskinan extreme)
- * - MISKIN_ABSOLUT: Kuning (kemiskinan absolut)
- * - MANDIRI: Hijau (mandiri/sejahtera)
+ * Color scale for IDM Status (Choropleth Map) — 5 kategori resmi Kemendes
  */
 export const IDM_COLOR_SCALE: ColorScale[] = [
   {
-    status: "MISKIN_EXTREME",
-    color: "#f97316", // Orange-500
-    label: "Miskin Extreme",
-    description: "Desa dengan kemiskinan extreme",
+    status: "SANGAT_TERTINGGAL",
+    color: "#dc2626", // Red-600
+    label: "Sangat Tertinggal",
+    description: "Skor IDM < 0,491",
   },
   {
-    status: "MISKIN_ABSOLUT",
+    status: "TERTINGGAL",
+    color: "#f97316", // Orange-500
+    label: "Tertinggal",
+    description: "Skor IDM 0,491 – 0,599",
+  },
+  {
+    status: "BERKEMBANG",
     color: "#eab308", // Yellow-500
-    label: "Miskin Absolut",
-    description: "Desa dengan kemiskinan absolut",
+    label: "Berkembang",
+    description: "Skor IDM 0,600 – 0,707",
+  },
+  {
+    status: "MAJU",
+    color: "#3b82f6", // Blue-500
+    label: "Maju",
+    description: "Skor IDM 0,708 – 0,808",
   },
   {
     status: "MANDIRI",
     color: "#22c55e", // Green-500
     label: "Mandiri",
-    description: "Desa mandiri/sejahtera",
+    description: "Skor IDM > 0,808",
   },
 ];
 
@@ -106,12 +115,14 @@ export function getIDMColor(status: IDMStatus): string {
 }
 
 /**
- * Get IDM status from score value
+ * Get IDM status from score value — threshold resmi Kemendes PDTT
  */
 export function getIDMStatusFromScore(score: number): IDMStatus {
-  if (score >= 0.80) return "MANDIRI";
-  if (score >= 0.50) return "MISKIN_ABSOLUT";
-  return "MISKIN_EXTREME";
+  if (score > 0.808) return "MANDIRI";
+  if (score >= 0.708) return "MAJU";
+  if (score >= 0.600) return "BERKEMBANG";
+  if (score >= 0.491) return "TERTINGGAL";
+  return "SANGAT_TERTINGGAL";
 }
 
 /**

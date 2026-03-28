@@ -109,11 +109,11 @@ export default function ImportPage() {
     setImportResult(null);
     
     try {
-      // Read file content
-      const content = await file.text();
+      const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+      const content = isExcel ? await file.arrayBuffer() : await file.text();
       
       if (selectedType === 'idm') {
-        const result = await importIdmData(content);
+        const result = await importIdmData(content, file.name);
         
         if (result.success) {
           setUploadStatus('success');
@@ -129,7 +129,8 @@ export default function ImportPage() {
         }
       } else if (selectedType === 'poverty_extreme' || selectedType === 'poverty_absolute') {
         const povertyType = selectedType === 'poverty_extreme' ? 'extreme' : 'absolute';
-        const result = await importPovertyData(content, povertyType);
+        const csvText = typeof content === 'string' ? content : new TextDecoder().decode(content);
+        const result = await importPovertyData(csvText, povertyType);
         
         if (result.success) {
           setUploadStatus('success');
@@ -172,8 +173,8 @@ export default function ImportPage() {
 
     switch (selectedType) {
       case 'idm':
-        headers = ['KODE_DESA', 'SKOR_IDM', 'STATUS_IDM'];
-        exampleRow = ['5201012001', '0.7523', 'MANDIRI'];
+        headers = ['KODE_DESA', 'SKOR_IDM', 'STATUS_IDM', 'IKS', 'IKE', 'IKL', 'TAHUN'];
+        exampleRow = ['5201012001', '0.7523', 'MAJU', '0.8012', '0.7234', '0.7324', '2024'];
         fileName = 'template_data_idm.csv';
         break;
       case 'poverty_extreme':
@@ -429,12 +430,22 @@ export default function ImportPage() {
             <h2 className="mb-4 text-lg font-semibold text-gray-800">Format Data</h2>
             {selectedType === 'idm' && (
               <div className="text-sm text-gray-600 space-y-2">
-                <p>Kolom yang diperlukan:</p>
+                <p className="font-medium">Kolom wajib:</p>
                 <ul className="ml-4 list-disc space-y-1">
-                  <li><code className="bg-gray-100 px-1 rounded">KODE_DESA</code> - Kode BPS desa</li>
-                  <li><code className="bg-gray-100 px-1 rounded">SKOR_IDM</code> - Skor IDM (0-1)</li>
-                  <li><code className="bg-gray-100 px-1 rounded">STATUS_IDM</code> - Status IDM</li>
+                  <li><code className="bg-gray-100 px-1 rounded">KODE_DESA</code> — Kode BPS/Kemendagri</li>
+                  <li><code className="bg-gray-100 px-1 rounded">SKOR_IDM</code> — Skor IDM (0–1)</li>
+                  <li><code className="bg-gray-100 px-1 rounded">STATUS_IDM</code> — Status IDM</li>
                 </ul>
+                <p className="font-medium mt-2">Kolom opsional:</p>
+                <ul className="ml-4 list-disc space-y-1">
+                  <li><code className="bg-gray-100 px-1 rounded">IKS</code> — Indeks Ketahanan Sosial</li>
+                  <li><code className="bg-gray-100 px-1 rounded">IKE</code> — Indeks Ketahanan Ekonomi</li>
+                  <li><code className="bg-gray-100 px-1 rounded">IKL</code> — Indeks Ketahanan Lingkungan</li>
+                  <li><code className="bg-gray-100 px-1 rounded">TAHUN</code> — Tahun data IDM</li>
+                </ul>
+                <p className="mt-2 text-xs text-blue-600">
+                  ✅ Mendukung file Excel (.xlsx) langsung dari Kemendes
+                </p>
               </div>
             )}
             {(selectedType === 'poverty_extreme' || selectedType === 'poverty_absolute') && (

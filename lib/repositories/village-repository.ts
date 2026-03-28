@@ -242,8 +242,10 @@ export class VillageRepository implements IVillageRepository {
       totalPopulation: bigint;
       avgIdmScore: number;
       mandiri: bigint;
-      miskinAbsolut: bigint;
-      miskinExtreme: bigint;
+      maju: bigint;
+      berkembang: bigint;
+      tertinggal: bigint;
+      sangatTertinggal: bigint;
     }>>`
       SELECT 
         "regencyName",
@@ -251,8 +253,10 @@ export class VillageRepository implements IVillageRepository {
         SUM(population) as "totalPopulation",
         AVG("idmScore") as "avgIdmScore",
         COUNT(*) FILTER (WHERE "idmStatus" = 'MANDIRI') as mandiri,
-        COUNT(*) FILTER (WHERE "idmStatus" = 'MISKIN_ABSOLUT') as "miskinAbsolut",
-        COUNT(*) FILTER (WHERE "idmStatus" = 'MISKIN_EXTREME') as "miskinExtreme"
+        COUNT(*) FILTER (WHERE "idmStatus" = 'MAJU') as maju,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'BERKEMBANG') as berkembang,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'TERTINGGAL') as tertinggal,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'SANGAT_TERTINGGAL') as "sangatTertinggal"
       FROM "Village"
       GROUP BY "regencyName"
       ORDER BY "regencyName"
@@ -264,9 +268,11 @@ export class VillageRepository implements IVillageRepository {
       totalPopulation: Number(s.totalPopulation),
       avgIdmScore: s.avgIdmScore,
       statusCounts: {
-        mandiri: Number(s.mandiri),
-        miskinAbsolut: Number(s.miskinAbsolut),
-        miskinExtreme: Number(s.miskinExtreme),
+        mandiri:          Number(s.mandiri),
+        maju:             Number(s.maju),
+        berkembang:       Number(s.berkembang),
+        tertinggal:       Number(s.tertinggal),
+        sangatTertinggal: Number(s.sangatTertinggal),
       },
     }));
   }

@@ -13,16 +13,28 @@ import type { RegencyStats, IdmStatusCount } from '@/types/repositories';
  */
 export const getCachedVillagesGeoJSON = unstable_cache(
   async () => {
-    // Optimized query: only essential fields + simplified geometry for faster rendering
     const result = await prisma.$queryRaw<Array<{
       id: string;
       name: string;
       districtName: string;
       regencyName: string;
       idmStatus: string;
+      idmScore: number | null;
+      iksScore: number | null;
+      ikeScore: number | null;
+      iklScore: number | null;
+      idmYear: number | null;
       population: number;
+      area: number;
+      luasHektar: number | null;
+      tipeAdministrasi: string;
+      kodeBpsDesa: string | null;
+      kodePumDesa: string | null;
+      kodeBpsKecamatan: string | null;
+      kodeBpsKabupaten: string | null;
       centerLat: number | null;
       centerLng: number | null;
+      profileImage: string | null;
       geojson: string | null;
     }>>`
       SELECT 
@@ -30,13 +42,24 @@ export const getCachedVillagesGeoJSON = unstable_cache(
         name, 
         "districtName", 
         "regencyName", 
-        "idmStatus"::text, 
+        "idmStatus"::text,
+        "idmScore",
+        "iksScore",
+        "ikeScore",
+        "iklScore",
+        "idmYear",
         population,
+        area,
+        "luasHektar",
+        "tipeAdministrasi"::text,
+        "kodeBpsDesa",
+        "kodePumDesa",
+        "kodeBpsKecamatan",
+        "kodeBpsKabupaten",
         "centerLat",
         "centerLng",
-        ST_AsGeoJSON(
-          ST_Simplify(geometry, 0.0005)
-        ) as geojson
+        "profileImage",
+        ST_AsGeoJSON(ST_Simplify(geometry, 0.0005)) as geojson
       FROM "Village"
       WHERE geometry IS NOT NULL
       ORDER BY name ASC
@@ -51,11 +74,22 @@ export const getCachedVillagesGeoJSON = unstable_cache(
         districtName: row.regencyName,
         subDistrictName: row.districtName,
         idmStatus: row.idmStatus as IDMStatus,
-        idmScore: 0,
+        idmScore: row.idmScore ?? 0,
+        iksScore: row.iksScore ?? undefined,
+        ikeScore: row.ikeScore ?? undefined,
+        iklScore: row.iklScore ?? undefined,
+        idmYear: row.idmYear ?? undefined,
         population: row.population,
-        area: 0,
+        area: row.area,
+        luasHektar: row.luasHektar ?? undefined,
+        tipeAdministrasi: (row.tipeAdministrasi ?? 'DESA') as 'DESA' | 'KELURAHAN',
+        kodeBpsDesa: row.kodeBpsDesa,
+        kodePumDesa: row.kodePumDesa,
+        kodeBpsKecamatan: row.kodeBpsKecamatan,
+        kodeBpsKabupaten: row.kodeBpsKabupaten,
         centerLat: row.centerLat ?? undefined,
         centerLng: row.centerLng ?? undefined,
+        profileImage: row.profileImage ?? undefined,
       },
       geometry: row.geojson ? JSON.parse(row.geojson) : null,
     }));
@@ -82,8 +116,10 @@ export const getCachedRegencyStats = unstable_cache(
       totalPopulation: bigint;
       avgIdmScore: number;
       mandiri: bigint;
-      miskinAbsolut: bigint;
-      miskinExtreme: bigint;
+      maju: bigint;
+      berkembang: bigint;
+      tertinggal: bigint;
+      sangatTertinggal: bigint;
     }>>`
       SELECT 
         "regencyName",
@@ -91,8 +127,10 @@ export const getCachedRegencyStats = unstable_cache(
         SUM(population) as "totalPopulation",
         AVG("idmScore") as "avgIdmScore",
         COUNT(*) FILTER (WHERE "idmStatus" = 'MANDIRI') as mandiri,
-        COUNT(*) FILTER (WHERE "idmStatus" = 'MISKIN_ABSOLUT') as "miskinAbsolut",
-        COUNT(*) FILTER (WHERE "idmStatus" = 'MISKIN_EXTREME') as "miskinExtreme"
+        COUNT(*) FILTER (WHERE "idmStatus" = 'MAJU') as maju,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'BERKEMBANG') as berkembang,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'TERTINGGAL') as tertinggal,
+        COUNT(*) FILTER (WHERE "idmStatus" = 'SANGAT_TERTINGGAL') as "sangatTertinggal"
       FROM "Village"
       GROUP BY "regencyName"
       ORDER BY "regencyName"
@@ -104,9 +142,11 @@ export const getCachedRegencyStats = unstable_cache(
       totalPopulation: Number(s.totalPopulation),
       avgIdmScore: s.avgIdmScore ?? 0,
       statusCounts: {
-        mandiri: Number(s.mandiri),
-        miskinAbsolut: Number(s.miskinAbsolut),
-        miskinExtreme: Number(s.miskinExtreme),
+        mandiri:          Number(s.mandiri),
+        maju:             Number(s.maju),
+        berkembang:       Number(s.berkembang),
+        tertinggal:       Number(s.tertinggal),
+        sangatTertinggal: Number(s.sangatTertinggal),
       },
     }));
   },

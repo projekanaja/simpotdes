@@ -20,9 +20,10 @@ export function VillageDetailPanel() {
   const idmColor = getIDMColor(village.idmStatus);
   const idmLabel = getIDMLabel(village.idmStatus);
   
-  // Check if population data is available (not default 0)
+  const isKelurahan = village.tipeAdministrasi === "KELURAHAN";
   const hasPopulationData = village.population > 0;
-  const hasIdmData = village.idmScore != null && village.idmScore > 0;
+  // Kelurahan di kota tidak memiliki data IDM dari Kemendes — bukan error
+  const hasIdmData = isKelurahan || (village.idmScore != null && village.idmScore > 0);
   
   // Calculate density only if both population and area are available
   const density = hasPopulationData && village.area > 0 
@@ -91,16 +92,21 @@ export function VillageDetailPanel() {
           )}
 
           {/* IDM Status Badge */}
-          <div className="mb-6 flex flex-wrap items-center gap-3">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
             <div
               className="rounded-full px-4 py-2 text-sm font-semibold text-white"
               style={{ backgroundColor: idmColor }}
             >
               {idmLabel}
             </div>
-            {hasIdmData ? (
+            {village.idmScore > 0 ? (
               <div className="text-sm text-gray-600">
-                Skor IDM: <span className="font-semibold">{village.idmScore.toFixed(4)}</span>
+                Skor: <span className="font-semibold">{village.idmScore.toFixed(4)}</span>
+                {village.idmYear && <span className="ml-1 text-xs text-gray-400">({village.idmYear})</span>}
+              </div>
+            ) : isKelurahan ? (
+              <div className="text-xs text-gray-400 italic">
+                IDM tidak tersedia untuk kelurahan
               </div>
             ) : (
               <div className="flex items-center gap-1 text-xs text-amber-600">
@@ -109,6 +115,25 @@ export function VillageDetailPanel() {
               </div>
             )}
           </div>
+
+          {/* Sub-indeks IDM: IKS, IKE, IKL */}
+          {village.idmScore > 0 && (village.iksScore || village.ikeScore || village.iklScore) && (
+            <div className="mb-6 grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3">
+              {[
+                { label: 'IKS', value: village.iksScore, title: 'Ketahanan Sosial' },
+                { label: 'IKE', value: village.ikeScore, title: 'Ketahanan Ekonomi' },
+                { label: 'IKL', value: village.iklScore, title: 'Ketahanan Lingkungan' },
+              ].map(({ label, value, title }) => (
+                <div key={label} className="text-center">
+                  <p className="text-xs text-gray-500">{title}</p>
+                  <p className="text-sm font-semibold text-gray-800">
+                    {value != null ? value.toFixed(4) : '-'}
+                  </p>
+                  <p className="text-xs font-medium text-gray-400">{label}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Statistics Grid */}
           <div className="mb-6 grid grid-cols-2 gap-4">

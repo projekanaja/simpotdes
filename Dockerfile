@@ -15,7 +15,8 @@ COPY prisma ./prisma/
 RUN bun install --frozen-lockfile
 
 # Rebuild the source code only when needed
-FROM base AS builder
+# Gunakan node:20-alpine agar npm tersedia saat Next.js build SWC
+FROM node:20-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -34,10 +35,10 @@ ENV DATABASE_URL=$DATABASE_URL
 ENV NEXT_TELEMETRY_DISABLED 1
 
 # Generate Prisma Client (does not require DATABASE_URL)
-RUN bun prisma generate
+RUN npx prisma generate
 
 # Build the application
-RUN bun run build
+RUN npm run build
 
 # Production image, copy all the files and run next
 FROM node:20-alpine AS runner

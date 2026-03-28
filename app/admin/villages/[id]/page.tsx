@@ -20,9 +20,11 @@ interface PageProps {
 }
 
 const IDM_STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
-  MANDIRI: { bg: 'bg-green-100', text: 'text-green-700', label: 'Mandiri' },
-  MISKIN_ABSOLUT: { bg: 'bg-yellow-100', text: 'text-yellow-700', label: 'Miskin Absolut' },
-  MISKIN_EXTREME: { bg: 'bg-orange-100', text: 'text-orange-700', label: 'Miskin Extreme' },
+  MANDIRI:           { bg: 'bg-green-100',  text: 'text-green-700',  label: 'Mandiri' },
+  MAJU:              { bg: 'bg-blue-100',   text: 'text-blue-700',   label: 'Maju' },
+  BERKEMBANG:        { bg: 'bg-yellow-100', text: 'text-yellow-700', label: 'Berkembang' },
+  TERTINGGAL:        { bg: 'bg-orange-100', text: 'text-orange-700', label: 'Tertinggal' },
+  SANGAT_TERTINGGAL: { bg: 'bg-red-100',   text: 'text-red-700',    label: 'Sangat Tertinggal' },
 };
 
 export default async function VillageDetailPage({ params }: PageProps) {

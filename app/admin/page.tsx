@@ -33,9 +33,12 @@ export default async function AdminDashboardPage() {
     : 0;
 
   // IDM counts
-  const mandiriCount = idmDistribution.find(d => d.status === 'MANDIRI')?.count ?? 0;
-  const miskinAbsolutCount = idmDistribution.find(d => d.status === 'MISKIN_ABSOLUT')?.count ?? 0;
-  const miskinExtremeCount = idmDistribution.find(d => d.status === 'MISKIN_EXTREME')?.count ?? 0;
+  const mandiriCount        = idmDistribution.find(d => d.status === 'MANDIRI')?.count ?? 0;
+  const majuCount           = idmDistribution.find(d => d.status === 'MAJU')?.count ?? 0;
+  const berkembangCount     = idmDistribution.find(d => d.status === 'BERKEMBANG')?.count ?? 0;
+  const tertinggalCount     = idmDistribution.find(d => d.status === 'TERTINGGAL')?.count ?? 0;
+  const sangatTertinggalCount = idmDistribution.find(d => d.status === 'SANGAT_TERTINGGAL')?.count ?? 0;
+  const tertinggalTotal     = tertinggalCount + sangatTertinggalCount;
 
   return (
     <div className="p-6">
@@ -69,10 +72,10 @@ export default async function AdminDashboardPage() {
           color="green"
         />
         <StatCard
-          title="Desa Miskin"
-          value={(miskinAbsolutCount + miskinExtremeCount).toString()}
+          title="Desa Tertinggal"
+          value={tertinggalTotal.toString()}
           icon={<AlertTriangle className="h-6 w-6" />}
-          trend={{ value: (((miskinAbsolutCount + miskinExtremeCount) / totalVillages) * 100) || 0, label: 'dari total', isPercent: true, negative: true }}
+          trend={{ value: ((tertinggalTotal / totalVillages) * 100) || 0, label: 'dari total', isPercent: true, negative: true }}
           color="red"
         />
       </div>
@@ -84,9 +87,11 @@ export default async function AdminDashboardPage() {
           <h2 className="mb-4 text-lg font-semibold text-gray-800">Distribusi Status Desa</h2>
           
           <div className="space-y-4">
-            <IdmBar label="Mandiri" count={mandiriCount} total={totalVillages} color="bg-green-500" />
-            <IdmBar label="Miskin Absolut" count={miskinAbsolutCount} total={totalVillages} color="bg-yellow-500" />
-            <IdmBar label="Miskin Extreme" count={miskinExtremeCount} total={totalVillages} color="bg-orange-500" />
+            <IdmBar label="Mandiri"           count={mandiriCount}          total={totalVillages} color="bg-green-500" />
+            <IdmBar label="Maju"              count={majuCount}             total={totalVillages} color="bg-blue-500" />
+            <IdmBar label="Berkembang"        count={berkembangCount}       total={totalVillages} color="bg-yellow-500" />
+            <IdmBar label="Tertinggal"        count={tertinggalCount}       total={totalVillages} color="bg-orange-500" />
+            <IdmBar label="Sangat Tertinggal" count={sangatTertinggalCount} total={totalVillages} color="bg-red-500" />
           </div>
         </div>
 
@@ -136,8 +141,8 @@ export default async function AdminDashboardPage() {
                 <th className="pb-3 font-medium text-right">Populasi</th>
                 <th className="pb-3 font-medium text-right">Skor IDM</th>
                 <th className="pb-3 font-medium text-center">Mandiri</th>
-                <th className="pb-3 font-medium text-center">Miskin Absolut</th>
-                <th className="pb-3 font-medium text-center">Miskin Extreme</th>
+                <th className="pb-3 font-medium text-center">Berkembang</th>
+                <th className="pb-3 font-medium text-center">Tertinggal</th>
               </tr>
             </thead>
             <tbody>
@@ -161,12 +166,12 @@ export default async function AdminDashboardPage() {
                     </td>
                     <td className="py-3 text-center">
                       <span className="rounded-full bg-yellow-100 px-2 py-1 text-xs text-yellow-700">
-                        {stat.statusCounts.miskinAbsolut}
+                        {stat.statusCounts.berkembang}
                       </span>
                     </td>
                     <td className="py-3 text-center">
-                      <span className="rounded-full bg-red-100 px-2 py-1 text-xs text-orange-700">
-                        {stat.statusCounts.miskinExtreme}
+                      <span className="rounded-full bg-orange-100 px-2 py-1 text-xs text-orange-700">
+                        {stat.statusCounts.tertinggal + stat.statusCounts.sangatTertinggal}
                       </span>
                     </td>
                   </tr>
