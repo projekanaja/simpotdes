@@ -10,8 +10,8 @@ import {
   getCachedIdmDistribution 
 } from "@/lib/cache/villages";
 
-// ISR: Revalidate every 1 hour (matches cache TTL)
-export const revalidate = 3600;
+// Selalu fetch saat runtime, tidak pre-render saat build (DB tidak tersedia saat build)
+export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   // Fetch data from cache (Server Component)

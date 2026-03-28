@@ -13,7 +13,8 @@ import {
   Users, 
   Settings,
   LogOut,
-  MapPin
+  MapPin,
+  CloudDownload,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/shared';
 
@@ -56,6 +57,7 @@ export default async function AdminLayout({
           <NavItem href="/admin/villages" icon={<Map size={20} />} label="Data Desa" />
           <NavItem href="/admin/import" icon={<Upload size={20} />} label="Import Data" />
           <NavItem href="/admin/geojson" icon={<Database size={20} />} label="GeoJSON Manager" />
+          <NavItem href="/admin/big-sync" icon={<CloudDownload size={20} />} label="Sinkronisasi BIG" />
           <NavItem href="/admin/users" icon={<Users size={20} />} label="Pengguna" />
           
           <div className="my-4 border-t border-slate-700" />
