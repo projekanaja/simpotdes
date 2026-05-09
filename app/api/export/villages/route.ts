@@ -193,9 +193,11 @@ function formatDateTime(date: Date): string {
  */
 function translateIdmStatus(status: string | null): string {
   const translations: Record<string, string> = {
-    MANDIRI: 'Mandiri',
-    MISKIN_ABSOLUT: 'Miskin Absolut',
-    MISKIN_EXTREME: 'Miskin Extreme',
+    MANDIRI:           'Mandiri',
+    MAJU:              'Maju',
+    BERKEMBANG:        'Berkembang',
+    TERTINGGAL:        'Tertinggal',
+    SANGAT_TERTINGGAL: 'Sangat Tertinggal',
   };
   return status ? translations[status] || status : '';
 }

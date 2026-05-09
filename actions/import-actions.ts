@@ -7,14 +7,20 @@
 import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/db';
 
-// IDM Status mapping
+// IDM Status mapping — 5 kategori resmi Kemendes PDTT
 const IDM_STATUS_MAP: Record<string, string> = {
-  "MANDIRI": "MANDIRI",
-  "MISKIN ABSOLUT": "MISKIN_ABSOLUT",
-  "MISKIN EXTREME": "MISKIN_EXTREME",
-  "3": "MANDIRI",
-  "2": "MISKIN_ABSOLUT",
-  "1": "MISKIN_EXTREME",
+  "SANGAT TERTINGGAL": "SANGAT_TERTINGGAL",
+  "TERTINGGAL":        "TERTINGGAL",
+  "BERKEMBANG":        "BERKEMBANG",
+  "MAJU":              "MAJU",
+  "MANDIRI":           "MANDIRI",
+  // Variasi penulisan
+  "SANGAT_TERTINGGAL": "SANGAT_TERTINGGAL",
+  // Legacy (jika masih ada data lama)
+  "MISKIN EXTREME": "SANGAT_TERTINGGAL",
+  "MISKIN ABSOLUT": "TERTINGGAL",
+  "MISKIN_EXTREME": "SANGAT_TERTINGGAL",
+  "MISKIN_ABSOLUT": "TERTINGGAL",
 };
 
 interface IDMImportResult {
@@ -62,38 +68,88 @@ function normalizeKodeDesa(kode: string): string {
 }
 
 function findColumnIndices(headers: string[]): Record<string, number> {
-  const normalized = headers.map(h => h.toUpperCase().replace(/[_\s\-"']/g, ""));
+  const normalized = headers.map(h => h.toUpperCase().replace(/[_\s\-"'.]/g, ""));
   
   const indices: Record<string, number> = {
     kodeDesa: -1,
     skorIdm: -1,
     statusIdm: -1,
+    iks: -1,
+    ike: -1,
+    ikl: -1,
+    tahun: -1,
   };
   
   normalized.forEach((header, idx) => {
-    // Kode Desa
-    if (header.includes("KODEDESA") || header === "KDEBPS" || header === "KODEBPS" || header === "KODE") {
+    if (header.includes("KODEDESA") || header === "KDEBPS" || header === "KODEBPS" || header === "KODE" || header === "KDDESA") {
       indices.kodeDesa = idx;
     }
-    // Skor IDM
-    if (header.includes("SKORIDM") || header.includes("NILAIIDM") || header === "IDM" || header === "SKOR") {
+    if (header.includes("SKORIDM") || header.includes("NILAIIDM") || header === "IDM" || header === "SKOR" || header === "SKORIDM2024" || header === "SKORIDM2025") {
       indices.skorIdm = idx;
     }
-    // Status IDM
-    if (header.includes("STATUSIDM") || header.includes("STATUS")) {
+    if (header.includes("STATUSIDM") || header === "STATUS" || header === "STATUS2024" || header === "STATUS2025") {
       indices.statusIdm = idx;
+    }
+    if (header === "IKS" || header.includes("INDEKSSOSIAL") || header.includes("KETAHANANSOSIAL")) {
+      indices.iks = idx;
+    }
+    if (header === "IKE" || header.includes("INDEKSEKONOMI") || header.includes("KETAHANANEKONOMI")) {
+      indices.ike = idx;
+    }
+    if (header === "IKL" || header.includes("INDEKSLINGKUNGAN") || header.includes("KETAHANANLINGKUNGAN") || header.includes("KETAHANANEKOLOGI")) {
+      indices.ikl = idx;
+    }
+    if (header === "TAHUN" || header === "YEAR") {
+      indices.tahun = idx;
     }
   });
   
   return indices;
 }
 
+/** Parse skor dari string (ganti koma ke titik) */
+function parseSkor(val: string | number | undefined): number {
+  if (val === undefined || val === null || val === '') return 0;
+  return parseFloat(String(val).replace(',', '.')) || 0;
+}
+
+/** Tentukan status IDM dari skor — threshold resmi Kemendes */
+function determineStatusFromScore(score: number): string {
+  if (score > 0.808) return "MANDIRI";
+  if (score >= 0.708) return "MAJU";
+  if (score >= 0.600) return "BERKEMBANG";
+  if (score >= 0.491) return "TERTINGGAL";
+  return "SANGAT_TERTINGGAL";
+}
+
+/** Parse file Excel/CSV menjadi array of array string */
+async function parseFileToRows(fileContent: string | ArrayBuffer, fileName: string): Promise<string[][]> {
+  const isExcel = fileName.endsWith('.xlsx') || fileName.endsWith('.xls');
+  
+  if (isExcel) {
+    const XLSX = await import('xlsx');
+    const buffer = typeof fileContent === 'string'
+      ? Buffer.from(fileContent, 'base64')
+      : Buffer.from(fileContent as ArrayBuffer);
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows: string[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as string[][];
+    return rows.filter(r => r.some(cell => cell !== ''));
+  }
+  
+  // CSV parsing
+  const text = typeof fileContent === 'string' ? fileContent : Buffer.from(fileContent as ArrayBuffer).toString('utf-8');
+  return parseCSV(text);
+}
+
 /**
- * Import IDM data from CSV content
- * Rate limited to prevent abuse
+ * Import IDM data dari file Excel (.xlsx/.xls) atau CSV
+ * Mendukung format resmi Kemendes PDTT dan format custom
  */
-export async function importIdmData(csvContent: string): Promise<IDMImportResult> {
-  // Rate limit check - strict limit for import operations
+export async function importIdmData(
+  fileContent: string | ArrayBuffer,
+  fileName: string = 'data.csv'
+): Promise<IDMImportResult> {
   const { rateLimit, RATE_LIMITS } = await import('@/lib/rate-limit');
   const rateLimitResult = await rateLimit(RATE_LIMITS.IMPORT);
   
@@ -105,18 +161,19 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
   }
   
   try {
-    const rows = parseCSV(csvContent);
+    const rows = await parseFileToRows(fileContent, fileName);
     
     if (rows.length < 2) {
-      return { success: false, error: "File CSV kosong atau tidak valid" };
+      return { success: false, error: "File kosong atau tidak valid" };
     }
     
-    const columnIndices = findColumnIndices(rows[0]);
+    const headerRow = rows[0].map(String);
+    const columnIndices = findColumnIndices(headerRow);
     
     if (columnIndices.kodeDesa < 0) {
       return { 
         success: false, 
-        error: `Kolom KODE_DESA tidak ditemukan. Header yang terdeteksi: ${rows[0].join(', ')}`
+        error: `Kolom KODE_DESA tidak ditemukan. Header terdeteksi: ${headerRow.join(', ')}`
       };
     }
     
@@ -127,124 +184,90 @@ export async function importIdmData(csvContent: string): Promise<IDMImportResult
       };
     }
     
-    // Get all villages from database
+    type VillageData = { id: string; kodeBpsDesa: string | null; kodePumDesa: string | null };
     const villages = await prisma.village.findMany({
       select: { id: true, kodeBpsDesa: true, kodePumDesa: true }
     });
     
-    type VillageData = { id: string; kodeBpsDesa: string | null; kodePumDesa: string | null };
-    
-    // Create lookup maps - support multiple formats
     const villageByKodeBps = new Map(
-      villages.filter((v: any): v is VillageData & { kodeBpsDesa: string } => !!v.kodeBpsDesa).map((v: any) => [v.kodeBpsDesa, v])
+      villages.filter((v): v is VillageData & { kodeBpsDesa: string } => !!v.kodeBpsDesa)
+               .map(v => [v.kodeBpsDesa, v])
     );
-    // Map by ID (which is KDEPUM with dots like "52.71.06.1005")
     const villageById = new Map(villages.map((v: VillageData) => [v.id, v]));
-    // Map by ID without dots (like "5271061005")
     const villageByIdNoDots = new Map(villages.map((v: VillageData) => [v.id.replace(/\./g, ''), v]));
-    // Map by kodePumDesa if available
     const villageByKodePum = new Map(
-      villages.filter((v: any): v is VillageData & { kodePumDesa: string } => !!v.kodePumDesa).map((v: any) => [v.kodePumDesa, v])
+      villages.filter((v): v is VillageData & { kodePumDesa: string } => !!v.kodePumDesa)
+               .map(v => [v.kodePumDesa, v])
     );
     
     let updated = 0;
     let notFound = 0;
     const errors: string[] = [];
     
-    // Skip header row
     for (let i = 1; i < rows.length; i++) {
-      const row = rows[i];
+      const row = rows[i].map(String);
       if (row.length < 2) continue;
       
-      // Get raw kode desa from CSV (preserve dots if present)
-      const rawKodeDesa = columnIndices.kodeDesa >= 0 
-        ? row[columnIndices.kodeDesa].replace(/["\s']/g, "").trim()
-        : "";
-      
-      // Normalized version without dots
+      const rawKodeDesa = row[columnIndices.kodeDesa]?.replace(/["\s']/g, "").trim() ?? "";
       const kodeDesa = rawKodeDesa.replace(/\./g, "");
       
       if (!kodeDesa || kodeDesa.length < 10) continue;
-      
-      // Only process NTB villages (kode provinsi 52)
       if (!kodeDesa.startsWith("52")) continue;
       
-      // Process ALL NTB regions including Lombok, Sumbawa, Bima, Dompu
-      // Lombok: 5201 (Lobar), 5202 (Loteng), 5203 (Lotim), 5204 (Sumbawa), 5205 (Dompu)
-      // 5206 (Bima), 5207 (Sumbawa Barat), 5208 (Lombok Utara), 5271 (Mataram), 5272 (Kota Bima)
-      // No filter needed - all NTB villages are valid
-      
-      // Find village - try multiple formats
-      let village: VillageData | unknown = 
-        villageById.get(rawKodeDesa) ||           // Try with dots: "52.71.06.1005"
-        villageByIdNoDots.get(kodeDesa) ||        // Try without dots: "5271061005"
-        villageByKodeBps.get(kodeDesa) ||         // Try kodeBps
-        villageByKodePum.get(rawKodeDesa) ||      // Try kodePum with dots
-        villageByKodePum.get(kodeDesa);           // Try kodePum without dots
-      
-      // Try alternative formats
-      if (!village) {
-        const altKode1 = kodeDesa.padStart(13, "0");
-        const altKode2 = kodeDesa.replace(/^0+/, "");
-        village = villageByKodeBps.get(altKode1) || villageByKodeBps.get(altKode2);
-      }
+      const village: VillageData | undefined =
+        villageById.get(rawKodeDesa) ??
+        villageByIdNoDots.get(kodeDesa) ??
+        villageByKodeBps.get(kodeDesa) ??
+        villageByKodePum.get(rawKodeDesa) ??
+        villageByKodePum.get(kodeDesa) ??
+        villageByKodeBps.get(kodeDesa.padStart(13, "0")) ??
+        villageByKodeBps.get(kodeDesa.replace(/^0+/, ""));
       
       if (!village) {
         notFound++;
-        if (notFound <= 10) {
-          errors.push(`Desa tidak ditemukan: ${rawKodeDesa}`);
-        }
+        if (notFound <= 10) errors.push(`Desa tidak ditemukan: ${rawKodeDesa}`);
         continue;
       }
       
-      // Parse IDM data
-      const skorStr = columnIndices.skorIdm >= 0 ? row[columnIndices.skorIdm] : "0";
-      const skorIdm = parseFloat(skorStr.replace(",", ".")) || 0;
-      
-      const statusRaw = columnIndices.statusIdm >= 0 
-        ? row[columnIndices.statusIdm].toUpperCase().trim() 
+      const skorIdm = parseSkor(row[columnIndices.skorIdm]);
+      const statusRaw = columnIndices.statusIdm >= 0
+        ? row[columnIndices.statusIdm]?.toUpperCase().trim()
         : "";
-      const statusIdm = IDM_STATUS_MAP[statusRaw] || determineStatusFromScore(skorIdm);
+      const statusIdm = IDM_STATUS_MAP[statusRaw ?? ""] ?? determineStatusFromScore(skorIdm);
+      
+      const iksScore = columnIndices.iks >= 0 ? parseSkor(row[columnIndices.iks]) || undefined : undefined;
+      const ikeScore = columnIndices.ike >= 0 ? parseSkor(row[columnIndices.ike]) || undefined : undefined;
+      const iklScore = columnIndices.ikl >= 0 ? parseSkor(row[columnIndices.ikl]) || undefined : undefined;
+      const idmYear  = columnIndices.tahun >= 0 ? parseInt(row[columnIndices.tahun]) || undefined : undefined;
       
       try {
         await prisma.village.update({
-          where: { id: (village as VillageData).id },
+          where: { id: village.id },
           data: {
             idmScore: skorIdm,
-            idmStatus: statusIdm as any,
+            idmStatus: statusIdm as never,
+            ...(iksScore !== undefined && { iksScore }),
+            ...(ikeScore !== undefined && { ikeScore }),
+            ...(iklScore !== undefined && { iklScore }),
+            ...(idmYear  !== undefined && { idmYear }),
           }
         });
         updated++;
-      } catch (error) {
-        errors.push(`Gagal update ${(village as VillageData).id}: ${error}`);
+      } catch (err) {
+        errors.push(`Gagal update ${village.id}: ${err}`);
       }
     }
     
-    // Invalidate cache setelah import
     revalidatePath('/');
     
-    return {
-      success: true,
-      updated,
-      notFound,
-      errors: errors.length > 0 ? errors : undefined,
-    };
+    return { success: true, updated, notFound, errors: errors.length > 0 ? errors : undefined };
     
-  } catch (error) {
+  } catch (err) {
     return {
       success: false,
-      error: `Error parsing CSV: ${error instanceof Error ? error.message : 'Unknown error'}`
+      error: `Error parsing file: ${err instanceof Error ? err.message : 'Unknown error'}`
     };
   }
-}
-
-/**
- * Determine IDM status from score
- */
-function determineStatusFromScore(score: number): string {
-  if (score >= 0.80) return "MANDIRI";
-  if (score >= 0.50) return "MISKIN_ABSOLUT";
-  return "MISKIN_EXTREME";
 }
 
 // ============ POVERTY DATA IMPORT ============
@@ -317,7 +340,6 @@ export async function importPovertyData(
     };
   }
   
-  const idmStatus = povertyType === 'extreme' ? 'MISKIN_EXTREME' : 'MISKIN_ABSOLUT';
   const statusLabel = povertyType === 'extreme' ? 'Miskin Extreme' : 'Miskin Absolut';
   
   try {
@@ -389,13 +411,10 @@ export async function importPovertyData(
       }
       
       try {
-        // Update village IDM status and population
+        // Update populasi desa (IDM status tidak diubah oleh data kemiskinan)
         await prisma.village.update({
           where: { id: village.id },
-          data: {
-            idmStatus: idmStatus as any,
-            population: totalIndividu,
-          },
+          data: { population: totalIndividu },
         });
         
         // Upsert custom field for Total KK

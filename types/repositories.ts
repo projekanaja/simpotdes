@@ -107,9 +107,11 @@ export interface RegencyStats {
   totalPopulation: number;
   avgIdmScore: number;
   statusCounts: {
-    mandiri: number;
-    miskinAbsolut: number;
-    miskinExtreme: number;
+    mandiri:          number;
+    maju:             number;
+    berkembang:       number;
+    tertinggal:       number;
+    sangatTertinggal: number;
   };
 }
 

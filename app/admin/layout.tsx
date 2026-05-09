@@ -4,24 +4,14 @@
  */
 
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
 import { 
-  LayoutDashboard, 
-  Map, 
-  Database, 
-  Upload, 
-  Users, 
-  Settings,
   LogOut,
-  MapPin
+  MapPin,
 } from 'lucide-react';
 import { ToastProvider } from '@/components/shared';
-
-// TODO: Add actual auth check
-async function getSession() {
-  // Placeholder - replace with NextAuth getServerSession
-  return { user: { name: 'Admin', email: 'admin@simpotdes.ntb.prov.go.id', role: 'ADMIN' } };
-}
+import { SidebarNav } from './_components/SidebarNav';
+import { getSession } from '@/lib/auth';
+import { logoutUser } from '@/actions/auth-actions';
 
 export default async function AdminLayout({
   children,
@@ -51,17 +41,7 @@ export default async function AdminLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="mt-4 space-y-1 px-2">
-          <NavItem href="/admin" icon={<LayoutDashboard size={20} />} label="Dashboard" />
-          <NavItem href="/admin/villages" icon={<Map size={20} />} label="Data Desa" />
-          <NavItem href="/admin/import" icon={<Upload size={20} />} label="Import Data" />
-          <NavItem href="/admin/geojson" icon={<Database size={20} />} label="GeoJSON Manager" />
-          <NavItem href="/admin/users" icon={<Users size={20} />} label="Pengguna" />
-          
-          <div className="my-4 border-t border-slate-700" />
-          
-          <NavItem href="/admin/settings" icon={<Settings size={20} />} label="Pengaturan" />
-        </nav>
+        <SidebarNav />
 
         {/* User Info */}
         <div className="absolute bottom-0 left-0 w-64 border-t border-slate-700 p-4">
@@ -70,12 +50,14 @@ export default async function AdminLayout({
               <p className="text-sm font-medium">{session.user.name}</p>
               <p className="text-xs text-slate-400">{session.user.role}</p>
             </div>
-            <button 
-              className="rounded p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
-              title="Logout"
-            >
-              <LogOut size={18} />
-            </button>
+            <form action={logoutUser}>
+              <button 
+                className="rounded p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
+                title="Logout"
+              >
+                <LogOut size={18} />
+              </button>
+            </form>
           </div>
         </div>
       </aside>
@@ -87,25 +69,5 @@ export default async function AdminLayout({
         </ToastProvider>
       </main>
     </div>
-  );
-}
-
-function NavItem({ 
-  href, 
-  icon, 
-  label 
-}: { 
-  href: string; 
-  icon: React.ReactNode; 
-  label: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-300 transition hover:bg-slate-700 hover:text-white"
-    >
-      {icon}
-      <span>{label}</span>
-    </Link>
   );
 }

@@ -42,9 +42,11 @@ interface VillageFormProps {
 }
 
 const IDM_STATUS_OPTIONS: { value: IDMStatus; label: string }[] = [
-  { value: 'MANDIRI', label: 'Mandiri' },
-  { value: 'MISKIN_EXTREME', label: 'Miskin Extreme' },
-  { value: 'MISKIN_ABSOLUT', label: 'Miskin Absolut' },
+  { value: 'MANDIRI',           label: 'Mandiri' },
+  { value: 'MAJU',              label: 'Maju' },
+  { value: 'BERKEMBANG',        label: 'Berkembang' },
+  { value: 'TERTINGGAL',        label: 'Tertinggal' },
+  { value: 'SANGAT_TERTINGGAL', label: 'Sangat Tertinggal' },
 ];
 
 const TIPE_ADMINISTRASI_OPTIONS: { value: TipeAdministrasi; label: string }[] = [

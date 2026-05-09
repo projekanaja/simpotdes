@@ -67,8 +67,12 @@ model Village {
   centerLng        Float?
   population       Int                      @default(0)
   area             Float                    @default(0)
-  idmStatus        IDMStatus                @default(MANDIRI)
+  idmStatus        IDMStatus                @default(BERKEMBANG)
   idmScore         Float                    @default(0)
+  iksScore         Float?
+  ikeScore         Float?
+  iklScore         Float?
+  idmYear          Int?
   povertyRate      Float?
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
@@ -251,8 +255,10 @@ enum Role {
 }
 
 enum IDMStatus {
-  MISKIN_EXTREME
-  MISKIN_ABSOLUT
+  SANGAT_TERTINGGAL
+  TERTINGGAL
+  BERKEMBANG
+  MAJU
   MANDIRI
 }
 

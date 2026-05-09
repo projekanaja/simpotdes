@@ -1,0 +1,55 @@
+# Cursor Rules - Simpotdes (Sistem Informasi Potensi Desa)
+
+## 🌏 Scope Wilayah (CRITICAL)
+- **Cakupan:** HANYA Provinsi Nusa Tenggara Barat (NTB).
+- **Kode Provinsi BPS:** `52` | Kode PUM: `NTB`.
+- **10 Kabupaten/Kota NTB:** Lombok Barat, Lombok Tengah, Lombok Timur, Lombok Utara, Sumbawa, Sumbawa Barat, Dompu, Bima, Kota Mataram, Kota Bima.
+- **Bounding Box NTB:** `[115.65, -9.10, 119.05, -8.08]` (Barat, Selatan, Timur, Utara).
+- **Default Map Center:** `[-8.65, 117.36]` (pusat NTB), Zoom level 9.
+- Setiap fitur peta, filter, atau analisis spasial WAJIB dibatasi pada wilayah NTB. Jangan membuat query atau UI yang mengasumsikan data nasional.
+
+## 🏗️ Tech Stack & Architecture
+- **Framework:** Next.js (App Router)
+- **Language:** TypeScript (Strict Mode)
+- **Database:** PostgreSQL + PostGIS (via Prisma)
+- **Styling:** Tailwind CSS + Lucide Icons
+- **State Management:** React Hooks & Server Actions
+- **GIS:** Leaflet (Standardize for all maps)
+
+## 🗺️ Geospatial Standards (CRITICAL)
+- **Coordinate System:** ALWAYS use WGS84 (EPSG:4326).
+- **Geometry Storage:** Use PostGIS `geometry` type in Prisma (`Unsupported("geometry")`).
+- **Spatial Operations:** Use Raw SQL (`prisma.$executeRaw` / `prisma.$queryRaw`) for ST_* functions (Centroid, Area, Intersection, etc.).
+- **GeoJSON Handling:**
+  - Strip Z-dimension (3D to 2D) before saving.
+  - Standardize `MultiPolygon` for all village boundaries.
+  - Identify villages by `KDEPUM` (Kemendagri) or `KDEBPS` (BPS) as primary/unique codes.
+  - Kode BPS Provinsi NTB wajib divalidasi: dimulai dengan `52`.
+
+## 🛠️ Development Guidelines
+- **Component Pattern:** 
+  - Prefer Server Components for data fetching.
+  - Use Client Components ('use client') ONLY when interactivity or hooks (useState, useEffect) are needed.
+  - Reusable UI components must reside in `app/_components`.
+- **Server Actions:** All data mutations (Create, Update, Delete) should use Server Actions in `actions/` directory.
+- **Naming Conventions:**
+  - Variables/Functions: camelCase
+  - Components/Interfaces: PascalCase
+  - Directories: kebab-case
+- **Typing:** NO `any` types. Always define interfaces for GeoJSON properties (e.g., `BIGProperties`).
+
+## 🇮🇩 Language & Communication
+- **UI Language:** Bahasa Indonesia (Baku).
+- **Code Comments:** Documentation in Bahasa Indonesia or English (be consistent).
+- **User Messages:** Use polite and clear Indonesian for alerts, success/error messages.
+
+## 🔒 Security
+- **Data Protection:** Validate all inputs in Server Actions.
+- **Role-Based Access:** Check `User.role` (ADMIN, RESEARCHER, USER) before sensitive operations.
+
+## 📌 Data Sources (NTB)
+- **Batas Desa:** BIG Tanah Air skala 1:10.000 — filter `KDPBPS = '52'` atau `WADMPR = 'Nusa Tenggara Barat'`.
+- **IDM (Indeks Desa Membangun):** Kemendes PDTT — sheet NTB.
+- **Kependudukan:** BPS Provinsi NTB — [ntb.bps.go.id](https://ntb.bps.go.id).
+- **Potensi Wisata:** Dinas Pariwisata NTB.
+- **OSM Boundary Search:** Selalu sertakan `Lombok` / `Sumbawa` / `NTB` dalam query string.

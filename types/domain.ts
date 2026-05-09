@@ -8,14 +8,15 @@
 // ============================================
 
 /**
- * Status Kemiskinan Desa
- * - MISKIN_EXTREME: Desa dengan kemiskinan extreme (Orange)
- * - MISKIN_ABSOLUT: Desa dengan kemiskinan absolut (Kuning)
- * - MANDIRI: Desa mandiri/sejahtera (Hijau)
+ * Status IDM (Indeks Desa Membangun) — 5 kategori resmi Kemendes PDTT
+ * Threshold skor: Sangat Tertinggal <0.491 | Tertinggal 0.491-0.599
+ *                 Berkembang 0.600-0.707 | Maju 0.708-0.808 | Mandiri >0.808
  */
 export type IDMStatus =
-  | "MISKIN_EXTREME"
-  | "MISKIN_ABSOLUT"
+  | "SANGAT_TERTINGGAL"
+  | "TERTINGGAL"
+  | "BERKEMBANG"
+  | "MAJU"
   | "MANDIRI";
 
 /**
@@ -191,6 +192,10 @@ export interface VillageGeoJSONProperties {
   subDistrictName: string;   // Kecamatan
   idmStatus: IDMStatus;
   idmScore: number;
+  iksScore?: number;
+  ikeScore?: number;
+  iklScore?: number;
+  idmYear?: number;
   population: number;
   area: number;              // km²
   
